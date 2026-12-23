@@ -14,7 +14,7 @@ const http = require('http');
 const os = require('os');
 const { WebSocketServer } = require('ws');
 
-const VERSION = '4.3.1';
+const VERSION = '4.4.0';
 const DEFAULT_PORT = 8765;
 const SERVICE_TYPE = 'justscan';
 

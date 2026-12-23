@@ -468,17 +468,22 @@
     -webkit-user-select: none; user-select: none;
 }
 .kp-num:active { transform: translateY(2px) scale(0.97); box-shadow: none; background: var(--border); }
-.kp-num.kp-zero { grid-column: 1 / -1; aspect-ratio: auto; height: 46px; }
+.kp-num.kp-zero { grid-column: span 2; aspect-ratio: auto; height: 46px; }
+.kp-num.kp-dot { aspect-ratio: auto; height: 46px; }
 .keypad-side { width: 96px; flex: 0 0 96px; display: flex; flex-direction: column; gap: 8px; direction: rtl; }
 .kp-side-btn {
     flex: 1; min-height: 50px; border: none; border-radius: 15px; color: #fff; font-weight: 800; font-size: 0.92rem;
     display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
     box-shadow: 0 4px 10px rgba(0,0,0,0.28); transition: all 0.12s; -webkit-user-select: none; user-select: none;
+    padding: 4px 5px;
 }
-.kp-side-btn .ico { width: 17px; height: 17px; }
+.kp-side-btn .ico { width: 17px; height: 17px; flex: 0 0 auto; }
+.kp-side-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kp-side-btn:active { transform: translateY(2px) scale(0.97); box-shadow: none; }
 .kp-enter { background: #3d60cc; }
 .kp-del { background: #b91c1c; }
+.kp-send { background: #0e7490; }
+.kp-extra { background: #b45309; }
 .kp-back { background: #b45309; }
 .keypad-config-row { display:flex; align-items:center; gap:5px; margin-bottom:8px; background:#222; padding:10px; border-radius:10px; }
 .keypad-config-row input[type="text"] { margin:0; padding:9px 8px; flex:1; font-size:0.82rem; min-width:0; }
@@ -487,9 +492,10 @@
 
 /* ===== Scanner idle / waiting overlay ===== */
 #reader { position: relative; }
+.scanner-shell { position: relative; width: 100%; max-width: 380px; margin: 0 auto; }
 .scanner-idle {
-    position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
-    width: calc(100% - 20px); max-width: 380px; height: 250px;
+    position: absolute; top: 5px; left: 0;
+    width: 100%; max-width: none; height: 250px;
     border-radius: 20px; border: 1px dashed #3b4a63;
     background: radial-gradient(circle at 50% 30%, #1b2740 0%, #0b1220 72%);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -512,6 +518,65 @@
 .scanner-idle.busy .scanner-idle-icon { animation: pulse 1.4s ease-in-out infinite; }
 .scanner-idle.error { border-color: rgba(239, 68, 68, 0.55); }
 .scanner-idle.error .scanner-idle-icon { color: #f87171; }
+
+/* ===== Camera focus / scan-mode controls (inside big camera frame, outside inner scan box) ===== */
+.scanner-controls {
+    position: absolute; top: 18px; right: 12px; z-index: 30;
+    display: none; flex-direction: column; gap: 8px;
+}
+.scanner-shell.scanner-running .scanner-controls { display: flex; }
+.scan-ctrl-btn {
+    min-width: 58px; padding: 7px 7px 6px; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.3); background: rgba(15,23,42,0.84);
+    color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-size: 0.68rem; font-weight: 800; line-height: 1.15; cursor: pointer;
+    backdrop-filter: blur(6px); box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    -webkit-user-select: none; user-select: none; transition: transform 0.12s, background 0.2s;
+}
+.scan-ctrl-btn .ico { width: 20px; height: 20px; }
+.scan-ctrl-btn:active { transform: scale(0.93); }
+.scan-ctrl-btn.active { background: rgba(61,96,204,0.95); border-color: #93b4ff; }
+.scan-ctrl-btn.busy .ico { animation: pulse 1s ease-in-out infinite; }
+
+/* ===== Smart dynamic scan box (moves over detected barcode) ===== */
+.smart-scan-overlay {
+    position: absolute; top: 5px; left: 0; width: 100%; height: 250px;
+    border-radius: 20px; overflow: hidden; z-index: 14; pointer-events: none; display: none;
+}
+.scanner-shell.scanner-smart.scanner-running .smart-scan-overlay { display: block; }
+.smart-scan-box {
+    position: absolute; left: 50%; top: 50%; width: 200px; height: 150px;
+    transform: translate(-50%, -50%); border-radius: 14px;
+    box-shadow: 0 0 0 9999px rgba(2,6,23,0.34);
+    transition: left 0.22s ease-out, top 0.22s ease-out, width 0.22s ease-out, height 0.22s ease-out;
+}
+.smart-sc-corner {
+    position: absolute; width: 26px; height: 26px; border: 3px solid #fff;
+    filter: drop-shadow(0 0 3px rgba(0,0,0,0.55));
+}
+.smart-sc-corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+.smart-sc-corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
+.smart-sc-corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
+.smart-sc-corner.br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+.smart-scan-line {
+    position: absolute; left: 8%; right: 8%; top: 12%; height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(56,189,248,0.95), transparent);
+    animation: smartScanLine 1.8s ease-in-out infinite;
+}
+@keyframes smartScanLine {
+    0% { top: 12%; opacity: 0.3; }
+    50% { top: 85%; opacity: 1; }
+    100% { top: 12%; opacity: 0.3; }
+}
+.camera-toast {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%) translateY(6px);
+    z-index: 35; background: rgba(15,23,42,0.92); color: #e2e8f0;
+    border: 1px solid rgba(148,163,184,0.45); border-radius: 999px; padding: 6px 12px;
+    font-size: 0.72rem; font-weight: 700; white-space: nowrap; max-width: 92%;
+    overflow: hidden; text-overflow: ellipsis; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+}
+.camera-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     </style>
     <script src="vendor/sweetalert2.all.min.js"></script>
     <script src="js/storage.js"></script>
@@ -586,6 +651,19 @@
             <symbol id="i-undo" viewBox="0 0 24 24">
                 <path d="M9 14 4 9l5-5"/>
                 <path d="M4 9h10a6 6 0 0 1 0 12h-3"/>
+            </symbol>
+            <symbol id="i-send" viewBox="0 0 24 24">
+                <path d="M21 3 10.5 13.5"/>
+                <path d="M21 3 14.5 21l-4-7.5L3 9.5 21 3z"/>
+            </symbol>
+            <symbol id="i-focus" viewBox="0 0 24 24">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+                <circle cx="12" cy="12" r="3"/>
+            </symbol>
+            <symbol id="i-smart" viewBox="0 0 24 24">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+                <path d="M7 12h10"/>
+                <path d="M12 8v8"/>
             </symbol>
             <symbol id="i-logout" viewBox="0 0 24 24">
                 <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/>
@@ -669,7 +747,7 @@
     <div id="welcome-screen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center;">
         <span class="brand-mark" style="width: 68px; height: 68px; border-radius: 20px; margin-bottom: 18px;"><svg class="ico" style="width: 40px; height: 40px;" aria-hidden="true"><use href="#i-brand"></use></svg></span>
         <h1 style="color: var(--primary); font-size: 3rem; margin-bottom: 0;">Just Scan</h1>
-        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.3.1 — Offline Edition</p>
+        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.4.0 — Offline Edition</p>
         <button class="welcome-btn" onclick="document.getElementById('welcome-screen').style.display='none'; openSettings();" style="background: var(--primary); color: white; border: none; padding: 18px 42px; border-radius: 15px; font-weight: bold; font-size: 1.1rem; cursor: pointer;"><svg class="ico" aria-hidden="true"><use href="#i-login"></use></svg>بدء تسجيل الدخول</button>
     <div class="support-buttons-container" style="margin-top: 40px;">
     <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg>موقعنا الرسمي</a>
@@ -692,12 +770,32 @@
     </div>
 
     <div class="scanner-section">
-        <div id="reader"></div>
-        <div id="scanner-idle" class="scanner-idle" hidden>
-            <div class="scanner-idle-icon" id="scanner-idle-icon"><svg class="ico" aria-hidden="true"><use href="#i-camera"></use></svg></div>
-            <div class="scanner-idle-title" id="scanner-idle-title">الكاميرا في وضع الاستعداد</div>
-            <div class="scanner-idle-sub" id="scanner-idle-sub">اضغط «تشغيل» لبدء المسح بالكاميرا.</div>
-            <button type="button" class="idle-start-btn" id="scanner-start-btn" onclick="resumeScanner()"><svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg><span id="scanner-start-label">تشغيل</span></button>
+        <div class="scanner-shell" id="scanner-shell">
+            <div id="reader"></div>
+            <div id="scanner-idle" class="scanner-idle" hidden>
+                <div class="scanner-idle-icon" id="scanner-idle-icon"><svg class="ico" aria-hidden="true"><use href="#i-camera"></use></svg></div>
+                <div class="scanner-idle-title" id="scanner-idle-title">الكاميرا في وضع الاستعداد</div>
+                <div class="scanner-idle-sub" id="scanner-idle-sub">اضغط «تشغيل» لبدء المسح بالكاميرا.</div>
+                <button type="button" class="idle-start-btn" id="scanner-start-btn" onclick="resumeScanner()"><svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg><span id="scanner-start-label">تشغيل</span></button>
+            </div>
+            <div id="smart-scan-overlay" class="smart-scan-overlay" aria-hidden="true">
+                <div id="smart-scan-box" class="smart-scan-box">
+                    <span class="smart-sc-corner tl"></span>
+                    <span class="smart-sc-corner tr"></span>
+                    <span class="smart-sc-corner bl"></span>
+                    <span class="smart-sc-corner br"></span>
+                    <span class="smart-scan-line"></span>
+                </div>
+            </div>
+            <div class="scanner-controls" id="scanner-controls">
+                <button type="button" class="scan-ctrl-btn" id="focus-btn" onclick="focusCamera()" title="تركيز الكاميرا" aria-label="تركيز الكاميرا">
+                    <svg class="ico" aria-hidden="true"><use href="#i-focus"></use></svg><span>تركيز</span>
+                </button>
+                <button type="button" class="scan-ctrl-btn" id="scan-mode-btn" onclick="toggleScannerMode()" title="تبديل وضع المسح (ثابت / ذكي)" aria-label="تبديل وضع المسح">
+                    <svg class="ico" aria-hidden="true"><use href="#i-smart"></use></svg><span id="scan-mode-label">ثابت</span>
+                </button>
+            </div>
+            <div id="camera-toast" class="camera-toast" role="status" aria-live="polite"></div>
         </div>
     </div>
 
@@ -745,6 +843,7 @@
                 <button type="button" class="kp-num" onclick="keypadPressDigit('8')">8</button>
                 <button type="button" class="kp-num" onclick="keypadPressDigit('9')">9</button>
                 <button type="button" class="kp-num kp-zero" onclick="keypadPressDigit('0')">0</button>
+                <button type="button" class="kp-num kp-dot" onclick="keypadPressDigit('.')">.</button>
             </div>
             <div class="keypad-side" id="keypad-side"></div>
         </div>
@@ -815,7 +914,8 @@
             <h4 style="margin-top: 0; margin-bottom: 10px;">تخصيص الأزرار:</h4>
             <div id="buttons-config-list" style="max-height: 200px; overflow-y: auto; margin-bottom: 10px;"></div>
             <button type="button" onclick="addNewButtonRow()" style="width: 100%; padding: 8px; background: none; border: 1px dashed var(--text-dim); color: var(--text-dim); border-radius: 8px; margin-bottom: 14px;">+ إضافة زر جديد</button>
-            <h4 style="margin-top: 0; margin-bottom: 10px;">أزرار لوحة الأرقام الجانبية (Enter / حذف / عودة):</h4>
+            <h4 style="margin-top: 0; margin-bottom: 10px;">أزرار لوحة الأرقام الجانبية (Enter / حذف / إرسال / عودة):</h4>
+            <p style="font-size:0.75rem; color:var(--text-dim); margin:0 0 8px;">زر «إرسال» يرسل النص المكتوب بدون Enter، وزر «عودة» الإضافي يمكنك تغيير اسمه وأمره بحرية.</p>
             <div id="keypad-config-list"></div>
         </div>
 
@@ -825,7 +925,7 @@
         <div id="transport-tab-content" class="settings-tab-content"></div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('update-tab-content')">
-            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (<span dir="ltr">v<span id="app-version-label">4.3.1</span></span>)</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (<span dir="ltr">v<span id="app-version-label">4.4.0</span></span>)</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
         </button>
         <div id="update-tab-content" class="settings-tab-content">
             <div id="update-status" style="color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px;">اضغط للتحقق من وجود تحديث جديد.</div>
@@ -863,7 +963,7 @@
 </div>
     <script>
         /* ===== Just Scan offline-first runtime ===== */
-        const APP_VERSION = '4.3.1';
+        const APP_VERSION = '4.4.0';
         const JSStore = JSStorage.create({
             storage: (function () { try { return window.localStorage; } catch (e) { return null; } })(),
             indexedDB: window.indexedDB || null
@@ -981,6 +1081,12 @@ let scannerIdleTimer = null;
 let scannerStartToken = 0;
 const SCANNER_IDLE_MS = 60000;
 let currentCameraMode = "environment";
+let scannerMode = (JSStore.getItem('scannerMode') === 'smart') ? 'smart' : 'fixed';
+let smartTrackTimer = null;
+let smartDetector = null;
+let smartDetecting = false;
+let cameraToastTimer = null;
+let cameraFocusBusy = false;
 
 // تعريف متغيرات الفواتير (مرة واحدة فقط)
 let activeSlotIndex = null;
@@ -1022,21 +1128,28 @@ let proSlotNames = JSON.parse(JSStore.getItem('v_pro_slot_names')) || Array(5).f
             { name: "خروج", cmd: "esc", useEnter: false, color: "#991b1b" }
         ];
 
-        /* ===== Numeric keypad (9-grid + 0) with configurable side keys ===== */
+        /* ===== Numeric keypad (9-grid + 0 + decimal point) with configurable side keys ===== */
         const DEFAULT_KEYPAD_BUTTONS = [
             { name: "Enter", cmd: "enter", color: "#3d60cc" },
             { name: "حذف", cmd: "delete", color: "#b91c1c" },
+            { name: "إرسال", cmd: "", color: "#0e7490" },
             { name: "عودة", cmd: "esc", color: "#b45309" }
         ];
         function normalizeKeypadButtons(list) {
             const src = Array.isArray(list) ? list : [];
             return DEFAULT_KEYPAD_BUTTONS.map((def, i) => {
                 const item = (src[i] && typeof src[i] === 'object') ? src[i] : {};
-                return {
-                    name: (typeof item.name === 'string' && item.name.trim()) ? item.name : def.name,
-                    cmd: (typeof item.cmd === 'string' && item.cmd.trim()) ? item.cmd.trim() : def.cmd,
-                    color: (typeof item.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(item.color)) ? item.color : def.color
-                };
+                let name = (typeof item.name === 'string' && item.name.trim()) ? item.name.trim() : def.name;
+                let cmd = (typeof item.cmd === 'string' && item.cmd.trim()) ? item.cmd.trim() : def.cmd;
+                let color = (typeof item.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(item.color)) ? item.color : def.color;
+                // Migrate the old default third side button (عودة / esc) to the new Send button;
+                // the old Back action moves to the new 4th customizable button below it.
+                if (i === 2 && name === 'عودة' && cmd.toLowerCase() === 'esc') {
+                    name = def.name;
+                    cmd = def.cmd;
+                    color = def.color;
+                }
+                return { name, cmd, color };
             });
         }
         let keypadButtons = normalizeKeypadButtons(JSON.parse(JSStore.getItem('keypadButtons')) || DEFAULT_KEYPAD_BUTTONS);
@@ -1185,9 +1298,9 @@ else {
             });
         }
 
-        /* ===== Numeric keypad: digits only fill the buffer; Enter sends explicitly ===== */
-        const KEYPAD_SIDE_ICONS = ['enter', 'backspace', 'undo'];
-        const KEYPAD_SIDE_CLASSES = ['kp-enter', 'kp-del', 'kp-back'];
+        /* ===== Numeric keypad: digits fill the buffer; Enter adds Enter, Send sends text only ===== */
+        const KEYPAD_SIDE_ICONS = ['enter', 'backspace', 'send', 'undo'];
+        const KEYPAD_SIDE_CLASSES = ['kp-enter', 'kp-del', 'kp-send', 'kp-extra'];
 
         function updateKeypadBuffer() {
             const bufEl = document.getElementById('keypad-buffer');
@@ -1210,7 +1323,8 @@ else {
                 b.onclick = () => {
                     if (i === 0) keypadPressEnter();
                     else if (i === 1) keypadPressDelete();
-                    else keypadPressBack();
+                    else if (i === 2) keypadPressSend();
+                    else keypadPressCustom(i);
                 };
                 side.appendChild(b);
             });
@@ -1233,9 +1347,14 @@ else {
         }
 
         function keypadPressDigit(digit) {
-            const d = String(digit == null ? '' : digit).replace(/[^0-9]/g, '');
+            const d = String(digit == null ? '' : digit).replace(/[^0-9.]/g, '');
             if (!d || keypadBuffer.length >= 40) return;
-            keypadBuffer += d;
+            if (d === '.') {
+                if (keypadBuffer.includes('.')) return;
+                keypadBuffer = keypadBuffer ? (keypadBuffer + '.') : '0.';
+            } else {
+                keypadBuffer += d;
+            }
             updateKeypadBuffer();
             resetScannerIdle();
         }
@@ -1268,10 +1387,35 @@ else {
             resetScannerIdle();
         }
 
-        function keypadPressBack() {
+        function keypadPressSend() {
             const cfg = keypadButtons[2] || {};
-            masterSend(cfg.cmd || 'esc');
+            if (keypadBuffer) {
+                const value = keypadBuffer;
+                masterSend(value); // text only, no Enter
+                keypadBuffer = '';
+                updateKeypadBuffer();
+                const out = document.getElementById('result-text');
+                if (out) out.innerText = `تم الإرسال: ${value}`;
+            } else if (cfg.cmd) {
+                masterSend(cfg.cmd);
+                const out = document.getElementById('result-text');
+                if (out) out.innerText = `تم الإرسال: ${cfg.cmd}`;
+            }
             resetScannerIdle();
+        }
+
+        function keypadPressCustom(index) {
+            const cfg = keypadButtons[index] || {};
+            if (cfg.cmd) {
+                masterSend(cfg.cmd);
+                const out = document.getElementById('result-text');
+                if (out) out.innerText = `تم الإرسال: ${cfg.name || cfg.cmd}`;
+            }
+            resetScannerIdle();
+        }
+
+        function keypadPressBack() {
+            keypadPressCustom(3);
         }
 
         function renderAuthStatus() {
@@ -1644,6 +1788,210 @@ async function sendFullSlot(i) {
             } catch(e) { alert("الفلاش غير متاح"); }
         }
 
+        /* ===== Camera focus + fixed/smart scan modes ===== */
+        function showCameraToast(text, duration) {
+            const el = document.getElementById('camera-toast');
+            if (!el) return;
+            el.textContent = text;
+            el.classList.add('show');
+            if (cameraToastTimer) clearTimeout(cameraToastTimer);
+            cameraToastTimer = setTimeout(() => { cameraToastTimer = null; el.classList.remove('show'); }, duration || 1900);
+        }
+
+        function getActiveVideoTrack() {
+            try {
+                const video = document.querySelector('#reader video');
+                const stream = video && video.srcObject;
+                return (stream && typeof stream.getVideoTracks === 'function') ? stream.getVideoTracks()[0] : null;
+            } catch (e) { return null; }
+        }
+
+        function getTrackFocusModes(track) {
+            try {
+                const caps = (typeof track.getCapabilities === 'function') ? track.getCapabilities() : {};
+                const fm = caps && caps.focusMode;
+                return Array.isArray(fm) ? fm : (fm ? [fm] : []);
+            } catch (e) { return []; }
+        }
+
+        async function applyCameraAutoFocus() {
+            const track = getActiveVideoTrack();
+            if (!track) return;
+            if (getTrackFocusModes(track).includes('continuous')) {
+                try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) { /* ignore */ }
+            }
+        }
+
+        async function focusCamera() {
+            if (cameraFocusBusy) return;
+            const track = getActiveVideoTrack();
+            const btn = document.getElementById('focus-btn');
+            if (!track || scannerState !== 'running') { showCameraToast('شغّل الكاميرا أولاً'); return; }
+            cameraFocusBusy = true;
+            if (btn) btn.classList.add('busy');
+            try {
+                const modes = getTrackFocusModes(track);
+                let applied = false;
+                const revertToContinuous = () => {
+                    try {
+                        if (track.readyState === 'live' && modes.includes('continuous')) {
+                            track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+                        }
+                    } catch (e) { /* ignore */ }
+                };
+                if (modes.includes('single-shot')) {
+                    await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+                    applied = true;
+                    setTimeout(revertToContinuous, 1400);
+                } else if (modes.includes('continuous')) {
+                    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+                    applied = true;
+                }
+                if (!applied) {
+                    for (const fm of ['single-shot', 'continuous']) {
+                        try {
+                            await track.applyConstraints({ advanced: [{ focusMode: fm }] });
+                            applied = true;
+                            if (fm === 'single-shot') setTimeout(revertToContinuous, 1400);
+                            break;
+                        } catch (e) { /* try next */ }
+                    }
+                }
+                if (applied) {
+                    showCameraToast('جاري التركيز على الباركود...');
+                    if (btn) { btn.classList.add('active'); setTimeout(() => btn.classList.remove('active'), 900); }
+                } else {
+                    showCameraToast('هذه الكاميرا لا تدعم التركيز اليدوي');
+                }
+            } catch (e) {
+                showCameraToast('تعذر ضبط التركيز، قرّب أو أبعد الباركود');
+            } finally {
+                cameraFocusBusy = false;
+                if (btn) btn.classList.remove('busy');
+            }
+        }
+
+        function updateScannerModeUI() {
+            const smart = scannerMode === 'smart';
+            const shell = document.getElementById('scanner-shell');
+            const btn = document.getElementById('scan-mode-btn');
+            const label = document.getElementById('scan-mode-label');
+            if (shell) shell.classList.toggle('scanner-smart', smart);
+            if (btn) {
+                btn.classList.toggle('active', smart);
+                btn.title = smart ? 'الوضع الذكي: يقرأ الباركود تلقائياً (اضغط للتبديل للثابت)' : 'الوضع الثابت: ضع الباركود داخل المربع (اضغط للتبديل للذكي)';
+            }
+            if (label) label.textContent = smart ? 'ذكي' : 'ثابت';
+        }
+
+        async function toggleScannerMode() {
+            scannerMode = (scannerMode === 'smart') ? 'fixed' : 'smart';
+            try { JSStore.setItem('scannerMode', scannerMode); } catch (e) { /* ignore */ }
+            updateScannerModeUI();
+            showCameraToast(scannerMode === 'smart' ? 'الوضع الذكي: امسح الباركود في أي مكان بالإطار' : 'الوضع الثابت: ضع الباركود داخل المربع');
+            if (scannerState === 'running' || scannerState === 'starting') {
+                await pauseScanner();
+                await startSmartScanner(currentCameraMode);
+            }
+        }
+
+        function stopSmartTracking() {
+            if (smartTrackTimer) { clearTimeout(smartTrackTimer); smartTrackTimer = null; }
+            smartDetecting = false;
+        }
+
+        function resetSmartBox() {
+            const box = document.getElementById('smart-scan-box');
+            if (!box) return;
+            box.style.transform = 'translate(-50%, -50%)';
+            box.style.left = '50%';
+            box.style.top = '50%';
+            box.style.width = '200px';
+            box.style.height = '150px';
+        }
+
+        function positionSmartBox(bbox) {
+            const overlay = document.getElementById('smart-scan-overlay');
+            const box = document.getElementById('smart-scan-box');
+            const video = document.querySelector('#reader video');
+            if (!overlay || !box || !video || !bbox) return;
+            const vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+            if (!vw || !vh) return;
+            const oRect = overlay.getBoundingClientRect();
+            const vRect = video.getBoundingClientRect();
+            if (!oRect.width || !oRect.height || !vRect.width || !vRect.height) return;
+            const scale = Math.max(vRect.width / vw, vRect.height / vh);
+            const dispW = vw * scale, dispH = vh * scale;
+            const originX = (vRect.left - oRect.left) + (vRect.width - dispW) / 2;
+            const originY = (vRect.top - oRect.top) + (vRect.height - dispH) / 2;
+            const pad = 10;
+            let w = Math.max(64, Math.min(oRect.width - 8, bbox.width * scale + pad * 2));
+            let h = Math.max(48, Math.min(oRect.height - 8, bbox.height * scale + pad * 2));
+            let x = originX + bbox.x * scale - pad;
+            let y = originY + bbox.y * scale - pad;
+            x = Math.max(4, Math.min(x, oRect.width - w - 4));
+            y = Math.max(4, Math.min(y, oRect.height - h - 4));
+            box.style.transform = 'none';
+            box.style.left = x.toFixed(1) + 'px';
+            box.style.top = y.toFixed(1) + 'px';
+            box.style.width = w.toFixed(1) + 'px';
+            box.style.height = h.toFixed(1) + 'px';
+        }
+
+        function createSmartDetector() {
+            if (typeof window === 'undefined' || typeof window.BarcodeDetector !== 'function') return null;
+            const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix', 'pdf417', 'aztec'];
+            try {
+                const d = new window.BarcodeDetector({ formats });
+                if (d) return d;
+            } catch (e) { /* fall back to default formats */ }
+            try { return new window.BarcodeDetector(); } catch (e) { return null; }
+        }
+
+        function startSmartTracking() {
+            stopSmartTracking();
+            resetSmartBox();
+            if (scannerMode !== 'smart' || scannerState !== 'running') return;
+            smartDetector = createSmartDetector();
+            const video = document.querySelector('#reader video');
+            if (!smartDetector || !video) {
+                // No native barcode detector: full camera frame is scanned by Html5Qrcode instead.
+                const box = document.getElementById('smart-scan-box');
+                if (box) {
+                    box.style.transform = 'none';
+                    box.style.left = '8px';
+                    box.style.top = '8px';
+                    box.style.width = 'calc(100% - 16px)';
+                    box.style.height = 'calc(100% - 16px)';
+                }
+                return;
+            }
+            const tick = async () => {
+                if (scannerState !== 'running' || scannerMode !== 'smart' || !html5Scanner) return;
+                const v = document.querySelector('#reader video');
+                if (!v) { smartTrackTimer = setTimeout(tick, 300); return; }
+                if (!smartDetecting && v.readyState >= 2) {
+                    smartDetecting = true;
+                    try {
+                        const codes = await smartDetector.detect(v);
+                        if (Array.isArray(codes) && codes.length) {
+                            let best = null, bestArea = 0;
+                            for (const c of codes) {
+                                const bb = c && c.boundingBox;
+                                if (!bb) continue;
+                                const area = (bb.width || 0) * (bb.height || 0);
+                                if (area > bestArea) { bestArea = area; best = bb; }
+                            }
+                            if (best) positionSmartBox(best);
+                        }
+                    } catch (e) { /* ignore detection errors */ }
+                    smartDetecting = false;
+                }
+                if (scannerState === 'running' && scannerMode === 'smart') smartTrackTimer = setTimeout(tick, 180);
+            };
+            tick();
+        }
+
         window.onload = async () => {
             try { await JSStore.init(); } catch (e) { console.warn('Local storage init failed', e); }
             reloadStateFromStorage();
@@ -1652,6 +2000,7 @@ async function sendFullSlot(i) {
             renderKeypad();
             renderSlots();
             renderProSlots();
+            updateScannerModeUI();
             setScannerIdleUI('idle');
             Transport.init({ store: JSStore, getPhone: () => (JSStore.getItem('v_phone') || null) });
             Transport.onStatus(updateConnectionBadge);
@@ -1676,6 +2025,9 @@ async function sendFullSlot(i) {
 
         /* ===== Scanner lifecycle: idle pause + manual resume ===== */
         function setScannerIdleUI(state, detail) {
+            const shell = document.getElementById('scanner-shell');
+            if (shell) shell.classList.toggle('scanner-running', state === 'running');
+            if (state !== 'running') stopSmartTracking();
             const box = document.getElementById('scanner-idle');
             if (!box) return;
             box.hidden = (state === 'running');
@@ -1733,6 +2085,8 @@ async function sendFullSlot(i) {
 
         async function pauseScanner() {
             if (scannerIdleTimer) { clearTimeout(scannerIdleTimer); scannerIdleTimer = null; }
+            stopSmartTracking();
+            resetSmartBox();
             scannerStartToken++;
             const inst = html5Scanner;
             html5Scanner = null;
@@ -1796,9 +2150,12 @@ async function sendFullSlot(i) {
             html5Scanner = inst;
             let startTimer = null;
             try {
+                const scanConfig = (scannerMode === 'smart')
+                    ? { fps: 15, aspectRatio: 1.0 }
+                    : { fps: 25, qrbox: { width: 200, height: 150 }, aspectRatio: 1.0 };
                 const startPromise = inst.start(
                     { facingMode: targetMode },
-                    { fps: 25, qrbox: { width: 200, height: 150 }, aspectRatio: 1.0 },
+                    scanConfig,
                     onScanSuccess
                 );
                 // If a late start resolves after timeout/pause, release the camera immediately
@@ -1823,6 +2180,9 @@ async function sendFullSlot(i) {
                 }
                 scannerState = 'running';
                 setScannerIdleUI('running');
+                updateScannerModeUI();
+                applyCameraAutoFocus();
+                if (scannerMode === 'smart') startSmartTracking();
                 scheduleScannerIdle();
             } catch (err) {
                 if (startTimer) clearTimeout(startTimer);
@@ -2166,6 +2526,7 @@ function reloadStateFromStorage() {
         proSlotNames = JSStore.getJSON('v_pro_slot_names', Array(5).fill().map((_, i) => `مشتريات ${i + 1}`));
         configButtons = JSStore.getJSON('userButtons', configButtons);
         keypadButtons = normalizeKeypadButtons(JSStore.getJSON('keypadButtons', keypadButtons));
+        try { JSStore.setItem('keypadButtons', JSON.stringify(keypadButtons)); } catch (e) { /* ignore */ }
     } catch (e) { console.warn('reloadStateFromStorage', e); }
 }
 

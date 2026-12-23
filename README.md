@@ -1,4 +1,4 @@
-# Just Scan v4.3.1 — desktop background agent (Just Scan Control)
+# Just Scan v4.4.0 — desktop background agent (Just Scan Control)
 
 The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
 with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
@@ -8,11 +8,18 @@ types received commands into the active PC application. Clicking the tray icon s
 The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
 it is **not shipped inside the desktop installer** anymore.
 
-Mobile web app v4.3.1 UI updates:
+Mobile web app v4.4.0 UI updates:
+- Keypad: the third side button is now **إرسال** (sends the typed number without Enter), plus a 4th customizable
+  side button below it (default **عودة** / `esc`, editable name/command/color in Settings), and a decimal point
+  button (`.`) beside `0` on the numeric keypad. Old stored 3-button keypad configurations migrate automatically.
+- Camera: floating **تركيز** button inside the big camera frame triggers camera refocus (single-shot / continuous
+  if supported), and the **ثابت / ذكي** button switches between the fixed inner scan box and the smart full-frame
+  mode. In smart mode the scan box auto-tracks detected barcodes when native `BarcodeDetector` is available and
+  otherwise scans the whole camera frame; continuous autofocus is applied on start when supported.
 - Self-refresh guard: if GitHub Pages / the Android WebView serves an older cached copy, the page checks the
   latest `APP_VERSION` / `ADMIN_VERSION` in the background and reloads once from the network.
 - Settings tabs use the custom inline-SVG chevron instead of text arrows, and labels/version numbers render cleanly in RTL.
-- Admin page shows the deployed page version (`4.3.1`) and refreshes stale cached copies the same way.
+- Admin page shows the deployed page version (`4.4.0`) and refreshes stale cached copies the same way.
 - Expired-subscription screen now has a **تسجيل الخروج** button.
 - Camera automatically pauses into a stable idle state after 60s without activity (or when the page is hidden),
   and resumes with the **تشغيل** button without reopening the app.
@@ -106,7 +113,7 @@ Settings → **النقل والاتصال**:
 - CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
   installer + `latest.yml` to GitHub Releases.
 - Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
-  `VERSION` in `bridge/server.js`, commit, then `git tag v4.3.1 && git push origin v4.3.1`.
+  `VERSION` in `bridge/server.js`, commit, then `git tag v4.4.0 && git push origin v4.4.0`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
 - `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and
