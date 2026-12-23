@@ -116,6 +116,69 @@ test('mobile web UI: expired logout, idle camera, custom icons, keypad toggle, s
     assert.ok(!/backup/i.test(index), 'index.html must not contain backup UI or handlers');
 });
 
+test('admin page tolerates malformed / partial user records without crashing', async () => {
+    const html = read('admin.html');
+    assert.ok(html.includes('function escapeAdminHtml'));
+    assert.ok(!/u\.name\.toLowerCase\(\)/.test(html), 'search must not assume u.name exists');
+    assert.ok(!/user\.phone\.startsWith\(/.test(html), 'render must not assume user.phone is a string');
+    assert.ok(html.includes('u.password == null && u.name == null && u.expiryDate == null'), 'orphan sync fragments are skipped');
+
+    const els = {};
+    const el = (id) => {
+        if (!els[id]) els[id] = { id, innerHTML: '', innerText: '', value: '', disabled: false, style: {}, classList: { add() {}, remove() {}, toggle() {} } };
+        return els[id];
+    };
+    const alerts = [];
+    const now = Date.now();
+    const days = (n) => String(now + n * 86400000);
+    const payload = {
+        '01000000000': { customButtons: [], slotNames: [], lastUpdate: 1 }, // orphan sync fragment (no name/password/expiry)
+        '01099998888': 'garbage',
+        '01111111111': { name: 'أحمد <b>', password: 'p1', activity: 'صيدلية', expiryDate: days(10), isBanned: false },
+        '01222222222': { password: 'p2', expiryDate: days(-1) } // missing name + activity
+    };
+    const ctx = {
+        console,
+        Date, Math, String, Number, Object, Array, parseInt, isNaN,
+        alert: (m) => alerts.push(String(m)),
+        confirm: () => true,
+        fetch: async () => ({ ok: true, json: async () => payload }),
+        document: {
+            getElementById: el,
+            querySelectorAll: () => []
+        },
+        window: {}
+    };
+    ctx.globalThis = ctx;
+    vm.createContext(ctx);
+    for (const script of inlineScripts(html)) vm.runInContext(script, ctx);
+    assert.equal(typeof ctx.loadUsers, 'function');
+    await ctx.loadUsers();
+
+    assert.deepEqual(alerts, []);
+    assert.equal(els['stat-total'].innerText, 2);
+    assert.equal(els['stat-active'].innerText, 1);
+    assert.equal(els['stat-expired'].innerText, 1);
+    assert.ok(els['userList'].innerHTML.includes('أحمد &lt;b&gt;'));
+    assert.ok(els['userList'].innerHTML.includes('بدون اسم'));
+    assert.ok(!els['userList'].innerHTML.includes('undefined'));
+    assert.ok(!els['userList'].innerHTML.includes('01000000000'));
+
+    els['searchInput'].value = 'أحمد';
+    ctx.filterUsers();
+    assert.ok(els['userList'].innerHTML.includes('أحمد'));
+    assert.ok(!els['userList'].innerHTML.includes('بدون اسم'));
+
+    els['searchInput'].value = 'لايوجد-مطابق';
+    ctx.filterUsers();
+    assert.ok(els['userList'].innerHTML.includes('لا توجد بيانات'));
+
+    // Opening the card of a record with a missing name must not produce "undefined"
+    ctx.openCard('01222222222');
+    assert.ok(els['modalData'].innerHTML.includes('بدون اسم'));
+    assert.ok(!els['modalData'].innerHTML.includes('undefined'));
+});
+
 test('versions stay in sync across app, package and bridge', () => {
     const pkg = JSON.parse(read('package.json'));
     const index = read('index.html');

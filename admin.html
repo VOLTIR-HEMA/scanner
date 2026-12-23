@@ -73,6 +73,15 @@
 
     let currentFilter = 'all'; // لمتابعة الفلتر المختار حالياً
 
+    function escapeAdminHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function userDisplayName(u) {
+        const n = u && u.name != null ? String(u.name).trim() : '';
+        return n || 'بدون اسم';
+    }
+
     async function loadUsers() {
         const listDiv = document.getElementById('userList');
         const refreshBtn = document.getElementById('refreshBtn');
@@ -83,14 +92,27 @@
             const res = await fetch(`${DB_URL}.json?t=${Date.now()}`);
             if (res.ok) {
                 const data = await res.json();
-                users = data ? Object.keys(data).map(key => ({ ...data[key], phone: key })) : [];
+                const list = [];
+                if (data && typeof data === 'object') {
+                    Object.keys(data).forEach(key => {
+                        const u = data[key];
+                        if (!u || typeof u !== 'object' || Array.isArray(u)) return;
+                        // تجاهل الأجزاء المعلّقة الناتجة عن مزامنة جزئية (بدون اسم/باسورد/انتهاء) لأنها ليست حسابات حقيقية
+                        if (u.password == null && u.name == null && u.expiryDate == null) return;
+                        list.push({ ...u, phone: String(key) });
+                    });
+                }
+                users = list;
                 
                 // 📊 تحديث لوحة العدادات الإحصائية فوراً عند التحميل
                 calculateStats(users);
                 
                 filterUsers(); // تشغيل الفلترة والعرض المظبوط
             } else { alert("خطأ في جلب البيانات"); }
-        } catch (e) { alert("خطأ في الشبكة: " + e.message); }
+        } catch (e) {
+            if (listDiv) listDiv.innerHTML = '<div style="text-align:center; padding:20px; color:#ef4444;">تعذر تحميل البيانات، حاول التحديث.</div>';
+            alert("خطأ في الشبكة: " + e.message);
+        }
         refreshBtn.disabled = false;
     }
 
@@ -140,6 +162,7 @@
         }
 
         data.forEach(user => {
+            const phone = user.phone == null ? '' : String(user.phone);
             const isBanned = user.isBanned === true || user.isBanned === "true";
             const expiry = new Date(parseInt(user.expiryDate) || 0);
             const daysLeft = Math.ceil((expiry - Date.now()) / (1000 * 60 * 60 * 24));
@@ -153,37 +176,41 @@
             container.innerHTML += `
                 <div class="user-row" style="${isBanned ? 'border-color: #f97316; opacity: 0.85;' : ''}">
                     <div class="user-info-brief">
-                        <b>${user.name} ${isBanned ? '<span style="color:#f97316; font-size:0.8em;">(حساب معطل)</span>' : ''}</b>
-                        <span>📱 ${user.phone} | 🏢 ${user.activity || 'بدون نشاط'}</span>
+                        <b>${escapeAdminHtml(userDisplayName(user))} ${isBanned ? '<span style="color:#f97316; font-size:0.8em;">(حساب معطل)</span>' : ''}</b>
+                        <span>📱 ${escapeAdminHtml(phone)} | 🏢 ${escapeAdminHtml(user.activity || 'بدون نشاط')}</span>
                     </div>
                     <div style="text-align: left; display: flex; align-items: center; gap: 8px;">
                         <span class="status-pill" style="border: 1px solid ${statusColor}; color: ${statusColor}">
                             ${statusText}
                         </span>
-                        <a href="https://wa.me/${user.phone.startsWith('2') ? user.phone : '2' + user.phone}" target="_blank" class="btn-whatsapp" title="تواصل واتساب">💬 مراسلة</a>
-                        <button class="btn btn-action" onclick="openCard('${user.phone}')">تعديل البطاقة ⚙️</button>
+                        <a href="https://wa.me/${escapeAdminHtml(phone.startsWith('2') ? phone : '2' + phone)}" target="_blank" class="btn-whatsapp" title="تواصل واتساب">💬 مراسلة</a>
+                        <button class="btn btn-action" onclick="openCard('${escapeAdminHtml(phone)}')">تعديل البطاقة ⚙️</button>
                     </div>
                 </div>`;
         });
     }
 
     function openCard(phone) {
-        const user = users.find(u => u.phone === phone);
+        const user = users.find(u => String(u.phone) === String(phone));
         const modal = document.getElementById('userModal');
         const content = document.getElementById('modalData');
         if(!modal || !content) return;
+        if(!user) { alert("المستخدم غير موجود، حدّث البيانات."); return; }
         
         const isBanned = user.isBanned === true || user.isBanned === "true";
+        const userName = userDisplayName(user);
+        const userActivity = user.activity == null ? '' : String(user.activity);
+        const userPassword = user.password == null ? '' : String(user.password);
         
         content.innerHTML = `
-            <h3>🪪 بطاقة: ${user.name}</h3>
+            <h3>🪪 بطاقة: ${escapeAdminHtml(userName)}</h3>
             <div style="background: #0f172a; padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #334155; text-align: center; font-size: 0.9em;">
                 ✅ تسجيل الدخول متاح من أي جهاز (لا يوجد قفل أجهزة) — بيانات كل مستخدم محفوظة محلياً بشكل معزول.
             </div>
-            <label>الاسم:</label> <input type="text" id="m-name" value="${user.name}">
-            <label>النشاط:</label> <input type="text" id="m-act" value="${user.activity || ''}">
-            <label>الباسورد:</label> <input type="text" id="m-pass" value="${user.password || ''}">
-            <button class="btn btn-save" style="width:100%" onclick="saveFullUpdate(this, '${user.phone}')">حفظ التغييرات الأساسية</button>
+            <label>الاسم:</label> <input type="text" id="m-name" value="${escapeAdminHtml(userName)}">
+            <label>النشاط:</label> <input type="text" id="m-act" value="${escapeAdminHtml(userActivity)}">
+            <label>الباسورد:</label> <input type="text" id="m-pass" value="${escapeAdminHtml(userPassword)}">
+            <button class="btn btn-save" style="width:100%" onclick="saveFullUpdate(this, '${escapeAdminHtml(user.phone)}')">حفظ التغييرات الأساسية</button>
             <hr style="border:0; border-top:1px solid #334155; margin:15px 0;">
             <label>➕ إضافة أيام محددة:</label>
             <div style="display:flex; gap:5px;">
@@ -223,7 +250,8 @@
         const days = parseInt(daysInput.value);
         if(!days) return alert("اكتب عدد الأيام");
         
-        const user = users.find(u => u.phone === phone);
+        const user = users.find(u => String(u.phone) === String(phone));
+        if(!user) return alert("المستخدم غير موجود، حدّث البيانات.");
         let currentExpiry = parseInt(user.expiryDate) || Date.now();
         const newExpiry = (Math.max(Date.now(), currentExpiry) + (days * 24 * 60 * 60 * 1000)).toString();
         
@@ -252,11 +280,14 @@
 
     // 🔍 دالة الفلترة والبحث المدمجة والمطورة
     function filterUsers() {
-        const term = document.getElementById('searchInput').value.toLowerCase();
+        const searchEl = document.getElementById('searchInput');
+        const term = String(searchEl && searchEl.value != null ? searchEl.value : '').toLowerCase();
         
         const filtered = users.filter(u => {
-            // أولاً: تطبيق فلتر البحث بالاسم أو الرقم
-            const matchesSearch = u.name.toLowerCase().includes(term) || u.phone.includes(term);
+            // أولاً: تطبيق فلتر البحث بالاسم أو الرقم (مع تجاهل أي حقول ناقصة)
+            const name = String(u && u.name != null ? u.name : '').toLowerCase();
+            const phone = String(u && u.phone != null ? u.phone : '');
+            const matchesSearch = name.includes(term) || phone.toLowerCase().includes(term);
             if (!matchesSearch) return false;
             
             // ثانياً: تطبيق فلاتر الأزرار (نشط / منتهي)
