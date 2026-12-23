@@ -1,4 +1,4 @@
-# Just Scan v4.2.0 — desktop background agent (Just Scan Control)
+# Just Scan v4.3.0 — desktop background agent (Just Scan Control)
 
 The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
 with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
@@ -7,6 +7,16 @@ types received commands into the active PC application. Clicking the tray icon s
 
 The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
 it is **not shipped inside the desktop installer** anymore.
+
+Mobile web app v4.3.0 UI updates:
+- Expired-subscription screen now has a **تسجيل الخروج** button.
+- Camera automatically pauses into a stable idle state after 60s without activity (or when the page is hidden),
+  and resumes with the **تشغيل** button without reopening the app.
+- Custom inline-SVG icon set replaces the emoji toolbar icons.
+- The status box has a toggle (**أرقام / أزرار**) that swaps the custom buttons grid with a 9-grid numeric keypad
+  (0–9) plus configurable side keys (Enter / حذف / عودة, editable in Settings → تخصيص الأزرار).
+- Keypad digits only fill the local buffer; nothing is sent until **Enter** is pressed manually.
+- Login/signup asks for phone + password only; the local backup section was removed (cloud when online, local when offline).
 
 ## 1. Desktop app (Electron)
 
@@ -38,7 +48,7 @@ legacy-compatible: `12345_ent` → text + Enter, `enter` / `f8` / `esc` / `win` 
 ```bash
 npm install          # Node 22+ (serialport is optional)
 npm start            # run desktop agent in dev
-npm test             # unit + static + bridge + agent tests (31 tests)
+npm test             # unit + static + bridge + agent tests (32 tests)
 npm run pack         # unpacked build -> dist/win-unpacked
 npm run dist         # Windows installer -> dist/Just-Scan-Setup-<version>.exe (+ latest.yml)
 ```
@@ -79,7 +89,8 @@ Settings → **النقل والاتصال**:
 - `js/storage.js`: IndexedDB (`justscan_<profile>`) + synchronous `localStorage` mirror with migration of legacy
   keys (`v_slots`, `v_pro_slots`, `userButtons`, ...). Invoices save locally first; cloud sync goes through a
   persistent outbox (`JSStore.queueRequest` / `flushOutbox`, coalesced per URL, retried on reconnect).
-- Backup: Settings → **النسخ الاحتياطي المحلي** → export/import JSON.
+- No backup section: invoices are saved to the cloud when online and kept locally on the device when offline
+  (the outbox retries automatically; `JSStore.exportBackup` / `importBackup` remain internal storage APIs).
 - Multi-user: no baked-in account, no device lock; salted SHA-256 offline credential cache (no plaintext
   password); data namespaced per account (`js.<phone>.*`); logout clears only the session.
 
@@ -91,7 +102,7 @@ Settings → **النقل والاتصال**:
 - CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
   installer + `latest.yml` to GitHub Releases.
 - Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
-  `VERSION` in `bridge/server.js`, commit, then `git tag v4.2.0 && git push origin v4.2.0`.
+  `VERSION` in `bridge/server.js`, commit, then `git tag v4.3.0 && git push origin v4.3.0`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
 - `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and

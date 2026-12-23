@@ -385,6 +385,125 @@
     transform: rotate(180deg);
     color: var(--primary);
 }
+
+/* ===== Custom app icon set (no emoji fonts in the UI chrome) ===== */
+.svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.ico {
+    width: 20px; height: 20px; display: inline-block; vertical-align: middle; flex: 0 0 auto;
+    fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.ico-sm { width: 16px; height: 16px; }
+[hidden] { display: none !important; }
+.custom-btn[hidden] { display: none !important; }
+.brand-mark {
+    width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; background: linear-gradient(135deg, #3d60cc, #5b8def);
+    box-shadow: 0 3px 10px rgba(61, 96, 204, 0.45);
+}
+.brand-mark .ico { width: 19px; height: 19px; stroke-width: 2; }
+.icon-btn .ico { width: 21px; height: 21px; pointer-events: none; }
+.settings-tab-btn .tab-label { display: flex; align-items: center; gap: 10px; }
+.settings-tab-btn .ico { width: 19px; height: 19px; color: var(--primary); }
+.btn-whatsapp .ico, .btn-marketing .ico { width: 18px; height: 18px; margin-left: 7px; }
+.btn-whatsapp, .btn-marketing { gap: 2px; }
+.modal-title { display: flex; align-items: center; justify-content: center; gap: 9px; }
+#lock-screen .lock-svg { width: 86px; height: 86px; color: var(--warning); stroke-width: 1.5; margin-bottom: 18px; filter: drop-shadow(0 8px 18px rgba(245, 158, 11, 0.28)); }
+.lock-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.lock-logout-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 26px; border-radius: 12px; border: 1px solid rgba(239, 68, 68, 0.55);
+    background: rgba(239, 68, 68, 0.12); color: #fca5a5; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+}
+.lock-logout-btn:active { transform: scale(0.97); background: rgba(239, 68, 68, 0.22); }
+.welcome-btn { display: inline-flex; align-items: center; gap: 10px; }
+
+/* ===== Result/status box + layout toggle (custom buttons <-> numeric keypad) ===== */
+.result-container {
+    display: flex; align-items: center; gap: 10px; text-align: right;
+    padding: 12px 12px 12px 12px; margin: 12px 15px;
+}
+.result-main { flex: 1; min-width: 0; text-align: center; }
+.result-container .status-badge { margin-bottom: 6px; }
+.layout-toggle {
+    flex: 0 0 auto; width: 58px; min-height: 62px; padding: 6px 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    background: #0b1220; border: 1px solid var(--border); border-radius: 14px;
+    color: var(--text-dim); font-size: 0.68rem; font-weight: 700; cursor: pointer;
+    transition: all 0.2s;
+}
+.layout-toggle .ico { width: 22px; height: 22px; }
+.layout-toggle .ico-grid { display: none; }
+.layout-toggle.active { background: rgba(61, 96, 204, 0.18); border-color: var(--primary); color: #c7d7ff; }
+.layout-toggle.active .ico-keypad { display: none; }
+.layout-toggle.active .ico-grid { display: inline-block; }
+.layout-toggle:active { transform: scale(0.95); }
+
+/* ===== Numeric keypad mode ===== */
+.keypad-panel { max-width: 600px; margin: 0 auto 80px; padding: 0 15px; }
+.keypad-display {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: #0b1220; border: 1px solid var(--border); border-radius: 14px;
+    padding: 9px 14px; margin-bottom: 10px; direction: rtl;
+}
+.keypad-display-label { color: var(--text-dim); font-size: 0.8rem; font-weight: 600; }
+.keypad-buffer {
+    direction: ltr; font-family: 'Courier New', Consolas, monospace; font-size: 1.45rem; font-weight: 800;
+    color: var(--text-dim); min-width: 70px; text-align: left; letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.keypad-panel.has-value .keypad-buffer { color: var(--success); }
+.keypad-layout { display: flex; gap: 10px; align-items: stretch; direction: ltr; }
+.keypad-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; direction: ltr; }
+.kp-num {
+    aspect-ratio: 1 / 1; min-height: 48px; border-radius: 15px; border: 1px solid var(--border);
+    background: var(--card-bg); color: var(--text-main); font-size: 1.35rem; font-weight: 800;
+    cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.2); transition: all 0.12s;
+    -webkit-user-select: none; user-select: none;
+}
+.kp-num:active { transform: translateY(2px) scale(0.97); box-shadow: none; background: var(--border); }
+.kp-num.kp-zero { grid-column: 1 / -1; aspect-ratio: auto; height: 46px; }
+.keypad-side { width: 96px; flex: 0 0 96px; display: flex; flex-direction: column; gap: 8px; direction: rtl; }
+.kp-side-btn {
+    flex: 1; min-height: 50px; border: none; border-radius: 15px; color: #fff; font-weight: 800; font-size: 0.92rem;
+    display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.28); transition: all 0.12s; -webkit-user-select: none; user-select: none;
+}
+.kp-side-btn .ico { width: 17px; height: 17px; }
+.kp-side-btn:active { transform: translateY(2px) scale(0.97); box-shadow: none; }
+.kp-enter { background: #3d60cc; }
+.kp-del { background: #b91c1c; }
+.kp-back { background: #b45309; }
+.keypad-config-row { display:flex; align-items:center; gap:5px; margin-bottom:8px; background:#222; padding:10px; border-radius:10px; }
+.keypad-config-row input[type="text"] { margin:0; padding:9px 8px; flex:1; font-size:0.82rem; min-width:0; }
+.keypad-config-row input[type="color"] { width:35px; height:40px; border:none; background:none; flex:0 0 35px; }
+.keypad-config-row label { font-size:0.7rem; display:flex; flex-direction:column; align-items:center; color:var(--text-dim); flex:0 0 auto; }
+
+/* ===== Scanner idle / waiting overlay ===== */
+#reader { position: relative; }
+.scanner-idle {
+    position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+    width: calc(100% - 20px); max-width: 380px; height: 250px;
+    border-radius: 20px; border: 1px dashed #3b4a63;
+    background: radial-gradient(circle at 50% 30%, #1b2740 0%, #0b1220 72%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    padding: 14px 22px; text-align: center; z-index: 5;
+}
+.scanner-idle-icon { color: #6f8fce; margin-bottom: 2px; }
+.scanner-idle-icon .ico { width: 38px; height: 38px; stroke-width: 1.5; }
+.scanner-idle-title { font-size: 1.02rem; font-weight: 800; color: var(--text-main); }
+.scanner-idle-sub { font-size: 0.78rem; line-height: 1.6; color: var(--text-dim); max-width: 270px; }
+.idle-start-btn {
+    margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 34px; border: none; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(180deg, #3ddc84, #16a34a); color: #052e16; font-weight: 800; font-size: 0.95rem;
+    box-shadow: 0 8px 18px rgba(22, 163, 74, 0.32); transition: transform 0.12s;
+}
+.idle-start-btn .ico { width: 19px; height: 19px; stroke-width: 2; }
+.idle-start-btn:active { transform: scale(0.96); }
+.scanner-idle.busy .idle-start-btn { display: none; }
+.scanner-idle.busy .scanner-idle-sub { display: none; }
+.scanner-idle.busy .scanner-idle-icon { animation: pulse 1.4s ease-in-out infinite; }
+.scanner-idle.error { border-color: rgba(239, 68, 68, 0.55); }
+.scanner-idle.error .scanner-idle-icon { color: #f87171; }
     </style>
     <script src="vendor/sweetalert2.all.min.js"></script>
     <script src="js/storage.js"></script>
@@ -393,50 +512,194 @@
 </head>
 <body>
 
+    <!-- ===== Custom app icon set (inline SVG, no external assets) ===== -->
+    <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <symbol id="i-brand" viewBox="0 0 24 24">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+                <path d="M7.5 8.5v7M10.5 8.5v7M13.5 8.5v7M16.5 8.5v7"/>
+            </symbol>
+            <symbol id="i-flash" viewBox="0 0 24 24">
+                <path d="M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8z"/>
+            </symbol>
+            <symbol id="i-camera-switch" viewBox="0 0 24 24">
+                <path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.5"/>
+                <path d="M20 4.5v4h-4"/>
+                <path d="M20 12a8 8 0 0 1-13.6 5.7L4 15.5"/>
+                <path d="M4 19.5v-4h4"/>
+                <circle cx="12" cy="12" r="2.3"/>
+            </symbol>
+            <symbol id="i-keyboard" viewBox="0 0 24 24">
+                <rect x="3" y="6" width="18" height="12" rx="2"/>
+                <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/>
+            </symbol>
+            <symbol id="i-sync" viewBox="0 0 24 24">
+                <path d="M20 11a8 8 0 0 0-14.3-4.4L4 8"/>
+                <path d="M4 4v4h4"/>
+                <path d="M4 13a8 8 0 0 0 14.3 4.4L20 16"/>
+                <path d="M20 20v-4h-4"/>
+            </symbol>
+            <symbol id="i-settings" viewBox="0 0 24 24">
+                <path d="M4 7h8M17 7h3M4 12h3M12 12h8M4 17h10M19 17h1"/>
+                <circle cx="14.5" cy="7" r="2.2"/>
+                <circle cx="9.5" cy="12" r="2.2"/>
+                <circle cx="17" cy="17" r="2.2"/>
+            </symbol>
+            <symbol id="i-lock-clock" viewBox="0 0 24 24">
+                <rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/>
+                <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>
+                <path d="M12 14v2.6l1.8 1.1"/>
+            </symbol>
+            <symbol id="i-play" viewBox="0 0 24 24">
+                <path d="M8 5.2v13.6L19 12 8 5.2z" fill="currentColor" stroke="none"/>
+            </symbol>
+            <symbol id="i-camera" viewBox="0 0 24 24">
+                <path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
+                <circle cx="12" cy="13" r="3.2"/>
+            </symbol>
+            <symbol id="i-keypad" viewBox="0 0 24 24">
+                <rect x="4" y="3.5" width="16" height="17" rx="2.5"/>
+                <path d="M8.5 8h.01M12 8h.01M15.5 8h.01M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01" stroke-width="2.4"/>
+            </symbol>
+            <symbol id="i-grid" viewBox="0 0 24 24">
+                <rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/>
+                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/>
+                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/>
+                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>
+            </symbol>
+            <symbol id="i-enter" viewBox="0 0 24 24">
+                <path d="M20 5v7a4 4 0 0 1-4 4H5"/>
+                <path d="M9 12l-4 4 4 4"/>
+            </symbol>
+            <symbol id="i-backspace" viewBox="0 0 24 24">
+                <path d="M21 5H9L3 12l6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/>
+                <path d="M12 9.5l5 5M17 9.5l-5 5"/>
+            </symbol>
+            <symbol id="i-undo" viewBox="0 0 24 24">
+                <path d="M9 14 4 9l5-5"/>
+                <path d="M4 9h10a6 6 0 0 1 0 12h-3"/>
+            </symbol>
+            <symbol id="i-logout" viewBox="0 0 24 24">
+                <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/>
+                <path d="M15 8l4 4-4 4"/>
+                <path d="M19 12H9"/>
+            </symbol>
+            <symbol id="i-login" viewBox="0 0 24 24">
+                <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
+                <path d="M3 12h11"/>
+                <path d="M10 8l4 4-4 4"/>
+            </symbol>
+            <symbol id="i-user" viewBox="0 0 24 24">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+            </symbol>
+            <symbol id="i-user-plus" viewBox="0 0 24 24">
+                <circle cx="9.5" cy="8" r="3.8"/>
+                <path d="M2.5 20a7 7 0 0 1 12.2-4.6"/>
+                <path d="M18.5 8v6M15.5 11h6"/>
+            </symbol>
+            <symbol id="i-phone" viewBox="0 0 24 24">
+                <rect x="7" y="2.5" width="10" height="19" rx="2.5"/>
+                <path d="M11 18.5h2"/>
+            </symbol>
+            <symbol id="i-clock" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3.2 2"/>
+            </symbol>
+            <symbol id="i-globe" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M3 12h18"/>
+                <path d="M12 3c3 3.2 3 14.8 0 18c-3-3.2-3-14.8 0-18z"/>
+            </symbol>
+            <symbol id="i-chat" viewBox="0 0 24 24">
+                <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/>
+                <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.4"/>
+            </symbol>
+            <symbol id="i-alert" viewBox="0 0 24 24">
+                <path d="M12 3.5 2.8 19.5h18.4L12 3.5z"/>
+                <path d="M12 9.5v4.5M12 17h.01"/>
+            </symbol>
+            <symbol id="i-command" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                <path d="M7 9.5h.01M11 9.5h.01M15 9.5h.01M7 14h10"/>
+            </symbol>
+            <symbol id="i-plug" viewBox="0 0 24 24">
+                <path d="M9 2.5v5M15 2.5v5"/>
+                <path d="M6 7.5h12v4a6 6 0 0 1-12 0v-4z"/>
+                <path d="M12 17.5v4"/>
+            </symbol>
+            <symbol id="i-update" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7.5v9M8.5 13l3.5 3.5L15.5 13"/>
+            </symbol>
+            <symbol id="i-receipt" viewBox="0 0 24 24">
+                <path d="M6 3.5h12v17l-2.5-1.5L13 20.5l-2.5-1.5L8 20.5l-2-1.5v-15.5z"/>
+                <path d="M9 8.5h6M9 12.5h6M9 16h4"/>
+            </symbol>
+        </defs>
+    </svg>
+
     <div id="lock-screen">
-    <div class="lock-icon pulse">⚠️</div>
+    <svg class="ico lock-svg" aria-hidden="true"><use href="#i-lock-clock"></use></svg>
     <h1 style="color: var(--danger);">عذراً، انتهى الاشتراك</h1>
     <p id="lock-message" style="color: var(--text-dim); max-width: 300px; margin-bottom: 30px;"></p>
     
     <div class="support-buttons-container" style="width: 100%;">
-        <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing">🌐 موقعنا الرسمي</a>
-        <a id="whatsapp-renewal" href="#" target="_blank" class="btn-whatsapp">تجديد الاشتراك الآن 💬</a>
+        <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg>موقعنا الرسمي</a>
+        <a id="whatsapp-renewal" href="#" target="_blank" class="btn-whatsapp"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg>تجديد الاشتراك الآن</a>
     </div>
 
-    <button onclick="location.reload()" style="background: none; border: 1px solid var(--border); color: var(--text-dim); margin-top: 20px; padding: 10px; border-radius: 10px;">إعادة محاولة الاتصال</button>
+    <div class="lock-actions" style="margin-top: 20px;">
+        <button type="button" class="lock-logout-btn" onclick="logout()"><svg class="ico" aria-hidden="true"><use href="#i-logout"></use></svg>تسجيل الخروج</button>
+        <button onclick="location.reload()" style="background: none; border: 1px solid var(--border); color: var(--text-dim); padding: 10px 18px; border-radius: 10px; cursor: pointer;">إعادة محاولة الاتصال</button>
+    </div>
 </div>
 
     <div id="welcome-screen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center;">
+        <span class="brand-mark" style="width: 68px; height: 68px; border-radius: 20px; margin-bottom: 18px;"><svg class="ico" style="width: 40px; height: 40px;" aria-hidden="true"><use href="#i-brand"></use></svg></span>
         <h1 style="color: var(--primary); font-size: 3rem; margin-bottom: 0;">Just Scan</h1>
-        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.1.0 — Offline Edition</p>
-        <button onclick="document.getElementById('welcome-screen').style.display='none'; openSettings();" style="background: var(--primary); color: white; border: none; padding: 18px 50px; border-radius: 15px; font-weight: bold; font-size: 1.1rem; cursor: pointer;">بدء تسجيل الدخول 🚀</button>
+        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.3.0 — Offline Edition</p>
+        <button class="welcome-btn" onclick="document.getElementById('welcome-screen').style.display='none'; openSettings();" style="background: var(--primary); color: white; border: none; padding: 18px 42px; border-radius: 15px; font-weight: bold; font-size: 1.1rem; cursor: pointer;"><svg class="ico" aria-hidden="true"><use href="#i-login"></use></svg>بدء تسجيل الدخول</button>
     <div class="support-buttons-container" style="margin-top: 40px;">
-    <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing">🌐 موقعنا الرسمي</a>
-    <a href="https://wa.me/201501113597" target="_blank" class="btn-whatsapp">💬 تواصل معنا</a>
+    <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg>موقعنا الرسمي</a>
+    <a href="https://wa.me/201501113597" target="_blank" class="btn-whatsapp"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg>تواصل معنا</a>
 </div>
     </div>
 
     <div class="top-bar">
-        <a href="#" class="brand-logo">
-            <span style="background: var(--primary); color: white; padding: 2px 8px; border-radius: 6px;">JS</span>
+        <a href="#" class="brand-logo" onclick="return false;">
+            <span class="brand-mark"><svg class="ico" aria-hidden="true"><use href="#i-brand"></use></svg></span>
             Just Scan
         </a>
         <div class="action-btns">
-            <button class="icon-btn" onclick="toggleFlash()" id="flash-toggle">🔦</button>
-            <button class="icon-btn" onclick="switchCamera()" title="تبديل الكاميرا">📷</button>
-            <button class="icon-btn" onclick="openKeyboard()">⌨️</button>
-            <button class="icon-btn" onclick="syncData(true)" style="color: var(--success);">🔄</button>
-            <button class="icon-btn" onclick="openSettings()">⚙️</button>
+            <button class="icon-btn" onclick="toggleFlash()" id="flash-toggle" title="الفلاش" aria-label="الفلاش"><svg class="ico" aria-hidden="true"><use href="#i-flash"></use></svg></button>
+            <button class="icon-btn" onclick="switchCamera()" title="تبديل الكاميرا" aria-label="تبديل الكاميرا"><svg class="ico" aria-hidden="true"><use href="#i-camera-switch"></use></svg></button>
+            <button class="icon-btn" onclick="openKeyboard()" title="إدخال يدوي" aria-label="إدخال يدوي"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"></use></svg></button>
+            <button class="icon-btn" onclick="syncData(true)" style="color: var(--success);" title="مزامنة" aria-label="مزامنة"><svg class="ico" aria-hidden="true"><use href="#i-sync"></use></svg></button>
+            <button class="icon-btn" onclick="openSettings()" title="الإعدادات" aria-label="الإعدادات"><svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg></button>
         </div>
     </div>
 
     <div class="scanner-section">
         <div id="reader"></div>
+        <div id="scanner-idle" class="scanner-idle" hidden>
+            <div class="scanner-idle-icon" id="scanner-idle-icon"><svg class="ico" aria-hidden="true"><use href="#i-camera"></use></svg></div>
+            <div class="scanner-idle-title" id="scanner-idle-title">الكاميرا في وضع الاستعداد</div>
+            <div class="scanner-idle-sub" id="scanner-idle-sub">اضغط «تشغيل» لبدء المسح بالكاميرا.</div>
+            <button type="button" class="idle-start-btn" id="scanner-start-btn" onclick="resumeScanner()"><svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg><span id="scanner-start-label">تشغيل</span></button>
+        </div>
     </div>
 
     <div class="result-container">
-        <div id="connection-status" class="status-badge status-online">متصل بالسحابة ●</div>
-        <div id="result-text">في انتظار المسح...</div>
+        <button type="button" class="layout-toggle" id="layout-toggle" onclick="toggleKeypadMode()" aria-label="تبديل لوحة الأرقام" title="تبديل لوحة الأرقام">
+            <svg class="ico ico-keypad" aria-hidden="true"><use href="#i-keypad"></use></svg>
+            <svg class="ico ico-grid" aria-hidden="true"><use href="#i-grid"></use></svg>
+            <span id="layout-toggle-label">أرقام</span>
+        </button>
+        <div class="result-main">
+            <div id="connection-status" class="status-badge status-online">متصل بالسحابة</div>
+            <div id="result-text">في انتظار المسح...</div>
+        </div>
     </div>
 <!-- حاوية الأزرار الرئيسية -->
 <div style="padding: 0 15px; margin-bottom: 10px; display: flex; gap: 10px;">
@@ -454,9 +717,31 @@
     <div id="dynamic-buttons" class="buttons-grid">
     </div>
 
+    <div id="keypad-panel" class="keypad-panel" hidden>
+        <div class="keypad-display">
+            <span class="keypad-display-label">الأرقام المُدخلة</span>
+            <span class="keypad-buffer" id="keypad-buffer">—</span>
+        </div>
+        <div class="keypad-layout">
+            <div class="keypad-grid">
+                <button type="button" class="kp-num" onclick="keypadPressDigit('1')">1</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('2')">2</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('3')">3</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('4')">4</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('5')">5</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('6')">6</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('7')">7</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('8')">8</button>
+                <button type="button" class="kp-num" onclick="keypadPressDigit('9')">9</button>
+                <button type="button" class="kp-num kp-zero" onclick="keypadPressDigit('0')">0</button>
+            </div>
+            <div class="keypad-side" id="keypad-side"></div>
+        </div>
+    </div>
+
     <div id="bill-panel">
         <div class="bill-header">
-            <h2 style="margin: 0;">📋 قائمة الفواتير</h2>
+            <h2 style="margin: 0; display: flex; align-items: center; gap: 8px;"><svg class="ico" aria-hidden="true"><use href="#i-receipt"></use></svg>قائمة الفواتير</h2>
             <button onclick="toggleBillPanel()" style="background: var(--danger); border: none; color: white; padding: 5px 15px; border-radius: 8px;">إغلاق</button>
         </div>
         <div id="slots-list"></div>
@@ -498,61 +783,52 @@
 
     <div id="settings-modal" class="modal-overlay">
     <div class="modal-body" style="max-height: 90vh; overflow-y: auto; padding: 20px;">
-        <h2 style="color: var(--primary); margin-top: 0; text-align: center;">⚙️ الإعدادات</h2>
+        <h2 class="modal-title" style="color: var(--primary); margin-top: 0;"><svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg>الإعدادات</h2>
         
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('account-tab-content')">
-            👤 بيانات الحساب والاشتراك <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-user"></use></svg> بيانات الحساب والاشتراك</span> <span class="arrow">▼</span>
         </button>
         <div id="account-tab-content" class="settings-tab-content">
             <div id="auth-info" style="background: #000; padding: 15px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 15px;">
                 </div>
             
-            <button type="button" onclick="openEditProfileDialog()" style="width: 100%; padding: 10px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer;">
-    ✏️ تعديل البيانات وكلمة السر
+            <button type="button" onclick="openEditProfileDialog()" style="width: 100%; padding: 10px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+    <svg class="ico ico-sm" aria-hidden="true"><use href="#i-user"></use></svg>تعديل البيانات وكلمة السر
 </button>
         </div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('buttons-tab-content')">
-            ⌨️ تخصيص أزرار الاختصارات <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-command"></use></svg> تخصيص أزرار الاختصارات ولوحة الأرقام</span> <span class="arrow">▼</span>
         </button>
         <div id="buttons-tab-content" class="settings-tab-content">
             <h4 style="margin-top: 0; margin-bottom: 10px;">تخصيص الأزرار:</h4>
             <div id="buttons-config-list" style="max-height: 200px; overflow-y: auto; margin-bottom: 10px;"></div>
-            <button type="button" onclick="addNewButtonRow()" style="width: 100%; padding: 8px; background: none; border: 1px dashed var(--text-dim); color: var(--text-dim); border-radius: 8px; margin-bottom: 10px;">+ إضافة زر جديد</button>
+            <button type="button" onclick="addNewButtonRow()" style="width: 100%; padding: 8px; background: none; border: 1px dashed var(--text-dim); color: var(--text-dim); border-radius: 8px; margin-bottom: 14px;">+ إضافة زر جديد</button>
+            <h4 style="margin-top: 0; margin-bottom: 10px;">أزرار لوحة الأرقام الجانبية (Enter / حذف / عودة):</h4>
+            <div id="keypad-config-list"></div>
         </div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('transport-tab-content')">
-            🔌 النقل والاتصال (LAN / Serial / Bluetooth) <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-plug"></use></svg> النقل والاتصال (LAN / Serial / Bluetooth)</span> <span class="arrow">▼</span>
         </button>
         <div id="transport-tab-content" class="settings-tab-content"></div>
 
-        <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('backup-tab-content')">
-            💾 النسخ الاحتياطي المحلي <span class="arrow">▼</span>
-        </button>
-        <div id="backup-tab-content" class="settings-tab-content">
-            <p style="color: var(--text-dim); font-size: 0.85rem; margin-top: 0;">الفواتير محفوظة محلياً على هذا الجهاز (IndexedDB + localStorage) وتعمل بدون إنترنت.</p>
-            <button type="button" onclick="exportBackupFromUI()" style="width:100%; padding:12px; background: var(--success); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">📤 تصدير نسخة احتياطية (JSON)</button>
-            <button type="button" onclick="importBackupFromUI()" style="width:100%; padding:12px; background: var(--primary); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">📥 استيراد نسخة احتياطية</button>
-            <input type="file" id="backup-file-input" accept="application/json,.json" style="display:none" onchange="importBackupFromFile(this)">
-            <div id="backup-status" style="color: var(--text-dim); font-size: 0.85rem;"></div>
-        </div>
-
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('update-tab-content')">
-            🔄 التحديثات (v<span id="app-version-label">4.1.0</span>) <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (v<span id="app-version-label">4.3.0</span>)</span> <span class="arrow">▼</span>
         </button>
         <div id="update-tab-content" class="settings-tab-content">
             <div id="update-status" style="color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px;">اضغط للتحقق من وجود تحديث جديد.</div>
-            <button type="button" onclick="checkUpdatesFromUI()" style="width:100%; padding:12px; background: var(--primary); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">🔄 التحقق من التحديثات</button>
-            <button type="button" id="install-update-btn" onclick="installUpdateFromUI()" style="display:none; width:100%; padding:12px; background: var(--success); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">⬇️ تثبيت التحديث وإعادة التشغيل</button>
-            <button type="button" onclick="openLatestRelease()" style="width:100%; padding:10px; background:none; border:1px solid var(--border); color:var(--text-dim); border-radius:10px; cursor:pointer;">🌐 صفحة الإصدارات على GitHub</button>
+            <button type="button" onclick="checkUpdatesFromUI()" style="width:100%; padding:12px; background: var(--primary); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">التحقق من التحديثات</button>
+            <button type="button" id="install-update-btn" onclick="installUpdateFromUI()" style="display:none; width:100%; padding:12px; background: var(--success); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">تثبيت التحديث وإعادة التشغيل</button>
+            <button type="button" onclick="openLatestRelease()" style="width:100%; padding:10px; background:none; border:1px solid var(--border); color:var(--text-dim); border-radius:10px; cursor:pointer;">صفحة الإصدارات على GitHub</button>
         </div>
 
         <div style="margin-top: 20px;">
             <button type="button" onclick="saveAllAndClose()" class="save-btn" style="width: 100%;">حفظ جميع التغييرات</button>
             
             <div class="support-buttons-container" style="margin-top: 15px; margin-bottom: 5px;">
-                <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing">🌐 موقعنا الرسمي</a>
-                <a href="https://wa.me/201501113597" target="_blank" class="btn-whatsapp">💬 الدعم الفني</a>
+                <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg>موقعنا الرسمي</a>
+                <a href="https://wa.me/201501113597" target="_blank" class="btn-whatsapp"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg>الدعم الفني</a>
             </div>
 
             <button type="button" onclick="closeSettings()" style="width: 100%; background: none; border: none; color: var(--text-dim); margin-top: 10px; cursor: pointer;">إلغاء</button>
@@ -563,7 +839,7 @@
 
     <div id="keyboard-modal" class="modal-overlay">
         <div class="modal-body" style="text-align: center;">
-            <h2 style="color: var(--warning);">⌨️ إدخال يدوي</h2>
+            <h2 class="modal-title" style="color: var(--warning);"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"></use></svg>إدخال يدوي</h2>
             <input type="text" id="manual-data" placeholder="اكتب الكود أو النص هنا..." style="font-size: 1.2rem; text-align: center; border-color: var(--primary);">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <button onclick="sendManualData()" style="padding: 15px; background: var(--success); border: none; border-radius: 12px; color: white; font-weight: bold;">إرسال للكمبيوتر</button>
@@ -576,13 +852,18 @@
 </div>
     <script>
         /* ===== Just Scan offline-first runtime ===== */
-        const APP_VERSION = '4.2.0';
+        const APP_VERSION = '4.3.0';
         const JSStore = JSStorage.create({
             storage: (function () { try { return window.localStorage; } catch (e) { return null; } })(),
             indexedDB: window.indexedDB || null
         });
         JSStore.setProfile(JSStore.currentPhone() || 'local');
         const Transport = JSTransport.create({ store: JSStore, getPhone: () => (JSStore.getSession().phone || null) });
+
+        /* Inline SVG icon helper (symbols live in the <svg class="svg-sprite"> at the top of <body>) */
+        function icon(name, cls) {
+            return `<svg class="ico${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+        }
 
         function toggleSettingsTab(tabId) {
     const content = document.getElementById(tabId);
@@ -684,6 +965,11 @@ const DB_URL = "https://just-scan-19ce1-default-rtdb.firebaseio.com/users";
 let lastScanTime = 0;
 let isFlashOn = false;
 let html5Scanner = null;
+let scannerState = 'idle'; // idle | starting | running | error
+let scannerIdleTimer = null;
+let scannerStartToken = 0;
+const SCANNER_IDLE_MS = 60000;
+let currentCameraMode = "environment";
 
 // تعريف متغيرات الفواتير (مرة واحدة فقط)
 let activeSlotIndex = null;
@@ -703,6 +989,7 @@ let proSlotNames = JSON.parse(JSStore.getItem('v_pro_slot_names')) || Array(5).f
             if (!phone) return;
             const dataToSave = {
                 customButtons: configButtons,
+                keypadButtons: keypadButtons,
                 savedBills: slots,
                 slotNames: slotNames,
                 proBills: proSlots,
@@ -723,6 +1010,27 @@ let proSlotNames = JSON.parse(JSStore.getItem('v_pro_slot_names')) || Array(5).f
             { name: "بحث", cmd: "f10", useEnter: false, color: "#166534" },
             { name: "خروج", cmd: "esc", useEnter: false, color: "#991b1b" }
         ];
+
+        /* ===== Numeric keypad (9-grid + 0) with configurable side keys ===== */
+        const DEFAULT_KEYPAD_BUTTONS = [
+            { name: "Enter", cmd: "enter", color: "#3d60cc" },
+            { name: "حذف", cmd: "delete", color: "#b91c1c" },
+            { name: "عودة", cmd: "esc", color: "#b45309" }
+        ];
+        function normalizeKeypadButtons(list) {
+            const src = Array.isArray(list) ? list : [];
+            return DEFAULT_KEYPAD_BUTTONS.map((def, i) => {
+                const item = (src[i] && typeof src[i] === 'object') ? src[i] : {};
+                return {
+                    name: (typeof item.name === 'string' && item.name.trim()) ? item.name : def.name,
+                    cmd: (typeof item.cmd === 'string' && item.cmd.trim()) ? item.cmd.trim() : def.cmd,
+                    color: (typeof item.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(item.color)) ? item.color : def.color
+                };
+            });
+        }
+        let keypadButtons = normalizeKeypadButtons(JSON.parse(JSStore.getItem('keypadButtons')) || DEFAULT_KEYPAD_BUTTONS);
+        let keypadBuffer = '';
+        let keypadMode = false;
 
         function isSubscribed(expiry) {
             if (!expiry) return false;
@@ -748,6 +1056,11 @@ let proSlotNames = JSON.parse(JSStore.getItem('v_pro_slot_names')) || Array(5).f
                         configButtons = user.customButtons;
                         JSStore.setItem('userButtons', JSON.stringify(configButtons));
                         renderMainButtons();
+                    }
+                    if (user.keypadButtons && (!localUpdate || cloudIsNewer)) {
+                        keypadButtons = normalizeKeypadButtons(user.keypadButtons);
+                        JSStore.setItem('keypadButtons', JSON.stringify(keypadButtons));
+                        renderKeypad();
                     }
                     if (cloudIsNewer && Array.isArray(user.savedBills) && user.savedBills.some(bill => Array.isArray(bill) && bill.length > 0)) {
                         slots = user.savedBills;
@@ -795,9 +1108,12 @@ let proSlotNames = JSON.parse(JSStore.getItem('v_pro_slot_names')) || Array(5).f
 
         function showLockScreen(name, phone) {
             const lock = document.getElementById('lock-screen');
-            lock.style.display = 'flex';
-            document.getElementById('lock-message').innerText = `يا ${name}، انتهت صلاحية اشتراكك لهذا الرقم (${phone}). يرجى التواصل مع الإدارة للتجديد.`;
+            if (lock) lock.style.display = 'flex';
+            const displayName = name || 'عميلنا العزيز';
+            document.getElementById('lock-message').innerText = `يا ${displayName}، انتهت صلاحية اشتراكك لهذا الرقم (${phone}). يرجى التواصل مع الإدارة للتجديد.`;
             document.getElementById('whatsapp-renewal').href = `https://wa.me/${WHATSAPP_RENEW}?text=${encodeURIComponent('تجديد اشتراك رقم: ' + phone)}`;
+            // تحرير الكاميرا فوراً عند انتهاء الاشتراك
+            if (typeof pauseScanner === 'function') pauseScanner();
         }
 
         function masterSend(message) {
@@ -839,6 +1155,7 @@ else {
     document.getElementById('result-text').innerText = `⌨️ أرسلت: ${text}`;
 }
             if (navigator.vibrate) navigator.vibrate(100);
+            if (typeof resetScannerIdle === 'function') resetScannerIdle();
         }
 
         function renderMainButtons() {
@@ -848,7 +1165,7 @@ else {
                 const b = document.createElement('button');
                 b.className = 'custom-btn';
                 b.style.borderTop = `4px solid ${btn.color || '#3d60cc'}`;
-                b.innerHTML = `<span>${btn.name}</span><small style="opacity:0.5">${btn.cmd}</small>`;
+                b.innerHTML = `<span>${escapeHtml(btn.name)}</span><small style="opacity:0.5">${escapeHtml(btn.cmd)}</small>`;
                 b.onclick = () => {
                     masterSend(btn.cmd);
                     if (btn.useEnter) setTimeout(() => masterSend('enter'), 350);
@@ -857,32 +1174,126 @@ else {
             });
         }
 
+        /* ===== Numeric keypad: digits only fill the buffer; Enter sends explicitly ===== */
+        const KEYPAD_SIDE_ICONS = ['enter', 'backspace', 'undo'];
+        const KEYPAD_SIDE_CLASSES = ['kp-enter', 'kp-del', 'kp-back'];
+
+        function updateKeypadBuffer() {
+            const bufEl = document.getElementById('keypad-buffer');
+            const panel = document.getElementById('keypad-panel');
+            if (bufEl) bufEl.textContent = keypadBuffer || '—';
+            if (panel) panel.classList.toggle('has-value', keypadBuffer.length > 0);
+        }
+
+        function renderKeypad() {
+            const side = document.getElementById('keypad-side');
+            updateKeypadBuffer();
+            if (!side) return;
+            side.innerHTML = '';
+            keypadButtons.forEach((btn, i) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'kp-side-btn ' + (KEYPAD_SIDE_CLASSES[i] || '');
+                if (btn.color) b.style.background = btn.color;
+                b.innerHTML = `${icon(KEYPAD_SIDE_ICONS[i] || 'enter')}<span>${escapeHtml(btn.name || '')}</span>`;
+                b.onclick = () => {
+                    if (i === 0) keypadPressEnter();
+                    else if (i === 1) keypadPressDelete();
+                    else keypadPressBack();
+                };
+                side.appendChild(b);
+            });
+        }
+
+        function toggleKeypadMode(force) {
+            keypadMode = (typeof force === 'boolean') ? force : !keypadMode;
+            const grid = document.getElementById('dynamic-buttons');
+            const panel = document.getElementById('keypad-panel');
+            const toggle = document.getElementById('layout-toggle');
+            const label = document.getElementById('layout-toggle-label');
+            if (grid) grid.hidden = keypadMode;
+            if (panel) panel.hidden = !keypadMode;
+            if (toggle) {
+                toggle.classList.toggle('active', keypadMode);
+                toggle.setAttribute('aria-pressed', keypadMode ? 'true' : 'false');
+            }
+            if (label) label.textContent = keypadMode ? 'أزرار' : 'أرقام';
+            resetScannerIdle();
+        }
+
+        function keypadPressDigit(digit) {
+            const d = String(digit == null ? '' : digit).replace(/[^0-9]/g, '');
+            if (!d || keypadBuffer.length >= 40) return;
+            keypadBuffer += d;
+            updateKeypadBuffer();
+            resetScannerIdle();
+        }
+
+        function keypadPressEnter() {
+            const cfg = keypadButtons[0] || {};
+            if (keypadBuffer) {
+                const value = keypadBuffer;
+                masterSend(value + '_ent');
+                keypadBuffer = '';
+                updateKeypadBuffer();
+                const out = document.getElementById('result-text');
+                if (out) out.innerText = `تم الإرسال: ${value}`;
+            } else {
+                masterSend(cfg.cmd || 'enter');
+                const out = document.getElementById('result-text');
+                if (out) out.innerText = 'تم إرسال: Enter';
+            }
+            resetScannerIdle();
+        }
+
+        function keypadPressDelete() {
+            if (keypadBuffer) {
+                keypadBuffer = keypadBuffer.slice(0, -1);
+                updateKeypadBuffer();
+            } else {
+                const cfg = keypadButtons[1] || {};
+                masterSend(cfg.cmd || 'delete');
+            }
+            resetScannerIdle();
+        }
+
+        function keypadPressBack() {
+            const cfg = keypadButtons[2] || {};
+            masterSend(cfg.cmd || 'esc');
+            resetScannerIdle();
+        }
+
         function renderAuthStatus() {
             const phone = JSStore.getItem('v_phone');
             const name = JSStore.getItem('v_name');
             const expiry = JSStore.getItem('v_expiry');
             const box = document.getElementById('auth-info');
+            if (!box) return;
             
             if (phone) {
                 const d = new Date(isNaN(expiry) ? expiry : parseInt(expiry));
-                box.innerHTML = `<div style="background: rgba(34, 197, 94, 0.1); padding: 15px; border-radius: 12px; border: 1px solid var(--success);"><div style="color: var(--success); font-weight: bold; font-size: 1.1rem;">👤 ${name}</div><div style="font-size: 0.9rem; color: var(--text-dim); margin: 5px 0;">📱 رقم: ${phone}</div><div style="font-size: 0.8rem; color: var(--warning);">⏳ ينتهي في: ${d.toLocaleDateString('ar-EG')}</div><button onclick="logout()" style="width:100%; background:var(--danger); border:none; color:white; padding:10px; border-radius:8px; margin-top:15px; cursor:pointer; font-weight:bold;">تسجيل خروج</button></div>`;
+                const expiryText = isNaN(d.getTime()) ? '—' : d.toLocaleDateString('ar-EG');
+                box.innerHTML = `<div style="background: rgba(34, 197, 94, 0.1); padding: 15px; border-radius: 12px; border: 1px solid var(--success);">
+                    <div style="color: var(--success); font-weight: bold; font-size: 1.1rem; display:flex; align-items:center; gap:8px;">${icon('user')}<span>${escapeHtml(name || '')}</span></div>
+                    <div style="font-size: 0.9rem; color: var(--text-dim); margin: 7px 0; display:flex; align-items:center; gap:7px;">${icon('phone', 'ico-sm')}<span>رقم: ${escapeHtml(phone)}</span></div>
+                    <div style="font-size: 0.8rem; color: var(--warning); display:flex; align-items:center; gap:7px;">${icon('clock', 'ico-sm')}<span>ينتهي في: ${escapeHtml(expiryText)}</span></div>
+                    <button onclick="logout()" style="width:100%; background:var(--danger); border:none; color:white; padding:10px; border-radius:8px; margin-top:15px; cursor:pointer; font-weight:bold; display:flex; align-items:center; justify-content:center; gap:7px;">${icon('logout', 'ico-sm')}تسجيل خروج</button>
+                </div>`;
             } else {
                 box.innerHTML = `
                 <div id="auth-tabs" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:15px;">
-                    <button onclick="showAuthTab('login')" id="tab-login" style="padding:10px; border-radius:8px; border:none; background:var(--primary); color:white;">دخول</button>
-                    <button onclick="showAuthTab('register')" id="tab-register" style="padding:10px; border-radius:8px; border:none; background:var(--card-bg); color:white;">حساب جديد</button>
+                    <button onclick="showAuthTab('login')" id="tab-login" style="padding:10px; border-radius:8px; border:none; background:var(--primary); color:white; display:flex; align-items:center; justify-content:center; gap:6px;">${icon('login', 'ico-sm')}دخول</button>
+                    <button onclick="showAuthTab('register')" id="tab-register" style="padding:10px; border-radius:8px; border:none; background:var(--card-bg); color:white; display:flex; align-items:center; justify-content:center; gap:6px;">${icon('user-plus', 'ico-sm')}حساب جديد</button>
                 </div>
                 <div id="login-form">
-                    <input type="tel" id="login-phone" placeholder="رقم الموبايل">
-                    <input type="password" id="login-pass" placeholder="كلمة المرور">
-                    <button onclick="handleLogin()" class="save-btn" style="margin:0;">دخول 🔑</button>
+                    <input type="tel" id="login-phone" placeholder="رقم الموبايل" inputmode="tel" autocomplete="username">
+                    <input type="password" id="login-pass" placeholder="كلمة المرور" autocomplete="current-password">
+                    <button onclick="handleLogin()" class="save-btn" style="margin:0; display:flex; align-items:center; justify-content:center; gap:8px;">${icon('login', 'ico-sm')}دخول</button>
                 </div>
                 <div id="register-form" style="display:none;">
-                    <input type="text" id="reg-name" placeholder="الاسم الكامل">
-                    <input type="tel" id="reg-phone" placeholder="رقم الموبايل">
-                    <input type="text" id="reg-act" placeholder="نوع النشاط (صيدلية، مخزن...)">
-                    <input type="password" id="reg-pass" placeholder="كلمة مرور جديدة">
-                    <button onclick="handleSignup()" class="save-btn" style="margin:0; background:var(--success);">إنشاء حساب (اسبوع تجربة) 🚀</button>
+                    <input type="tel" id="reg-phone" placeholder="رقم الموبايل" inputmode="tel" autocomplete="username">
+                    <input type="password" id="reg-pass" placeholder="كلمة المرور" autocomplete="new-password">
+                    <button onclick="handleSignup()" class="save-btn" style="margin:0; background:var(--success); display:flex; align-items:center; justify-content:center; gap:8px;">${icon('user-plus', 'ico-sm')}إنشاء حساب (أسبوع تجربة)</button>
                 </div>`;
             }
         }
@@ -933,14 +1344,12 @@ else {
     location.reload();
 }
 
-        // دالة إنشاء الحساب الجديدة
+        // دالة إنشاء الحساب الجديدة (رقم الموبايل + كلمة المرور فقط)
         async function handleSignup() {
-            const name = document.getElementById('reg-name').value.trim();
             const phone = document.getElementById('reg-phone').value.trim();
-            const act = document.getElementById('reg-act').value.trim();
             const pass = document.getElementById('reg-pass').value.trim();
             
-            if (!name || !phone || !pass) return alert("الاسم والرقم والباسورد مطلوبين");
+            if (!phone || !pass) return alert("رقم الموبايل وكلمة المرور مطلوبين");
 
             try {
                 // فحص إذا كان الرقم موجود مسبقاً
@@ -949,23 +1358,24 @@ else {
                 if (existing) return alert("الرقم ده مسجل عندنا فعلاً!");
 
                 const newUser = {
-                    name: name,
+                    name: 'عميل ' + phone,
                     password: pass,
-                    activity: act,
+                    activity: '',
                     expiryDate: (Date.now() + (7 * 24 * 60 * 60 * 1000)).toString(), // اسبوع تجربة
-                    customButtons: configButtons
+                    customButtons: configButtons,
+                    keypadButtons: keypadButtons
                 };
 
-                await fetch(`${DB_URL}/${phone}.json`, {
+                const putRes = await fetch(`${DB_URL}/${phone}.json`, {
                     method: 'PUT',
                     body: JSON.stringify(newUser)
                 });
+                if (putRes && putRes.ok === false) throw new Error('HTTP ' + putRes.status);
 
                 alert("أهلاً بك! تم إنشاء حسابك بنجاح ومعاك اسبوع تجربة.");
                 await JSStore.cacheCredential(phone, pass, newUser);
-                JSStore.setItem('v_phone', phone);
-                JSStore.setItem('v_expiry', newUser.expiryDate);
-                JSStore.setItem('v_name', newUser.name);
+                JSStore.setProfile(phone);
+                JSStore.setSession({ phone: phone, name: newUser.name, expiry: String(newUser.expiryDate) });
                 location.reload();
             } catch (e) { alert("تعذر إنشاء الحساب: التسجيل يحتاج اتصال إنترنت. الحسابات التي سجلت دخولها سابقاً تعمل أوفلاين."); }
         }
@@ -1178,13 +1588,33 @@ async function sendFullSlot(i) {
             configButtons.forEach((btn, i) => {
                 const d = document.createElement('div');
                 d.style = "display:flex; align-items:center; gap:5px; margin-bottom:8px; background:#222; padding:10px; border-radius:10px;";
-                d.innerHTML = `<input type="text" value="${btn.name}" oninput="configButtons[${i}].name=this.value" style="margin:0; flex:1"><input type="text" value="${btn.cmd}" oninput="configButtons[${i}].cmd=this.value" style="margin:0; flex:1"><input type="color" value="${btn.color}" oninput="configButtons[${i}].color=this.value" style="width:35px; height:40px; border:none; background:none;"><label style="font-size:0.7rem; display:flex; flex-direction:column; align-items:center; color:var(--text-dim);"><input type="checkbox" ${btn.useEnter ? 'checked' : ''} onchange="configButtons[${i}].useEnter=this.checked">Ent</label><button onclick="configButtons.splice(${i},1);renderButtonsConfig()" style="background:var(--danger); border:none; color:white; border-radius:8px; padding:10px;">X</button>`;
+                d.innerHTML = `<input type="text" value="${escapeHtml(btn.name || '')}" oninput="configButtons[${i}].name=this.value" style="margin:0; flex:1"><input type="text" value="${escapeHtml(btn.cmd || '')}" oninput="configButtons[${i}].cmd=this.value" style="margin:0; flex:1"><input type="color" value="${escapeHtml(btn.color || '#3d60cc')}" oninput="configButtons[${i}].color=this.value" style="width:35px; height:40px; border:none; background:none;"><label style="font-size:0.7rem; display:flex; flex-direction:column; align-items:center; color:var(--text-dim);"><input type="checkbox" ${btn.useEnter ? 'checked' : ''} onchange="configButtons[${i}].useEnter=this.checked">Ent</label><button onclick="configButtons.splice(${i},1);renderButtonsConfig()" style="background:var(--danger); border:none; color:white; border-radius:8px; padding:10px;">X</button>`;
+                list.appendChild(d);
+            });
+            renderKeypadConfig();
+        }
+
+        function renderKeypadConfig() {
+            const list = document.getElementById('keypad-config-list');
+            if (!list) return;
+            list.innerHTML = '';
+            keypadButtons.forEach((btn, i) => {
+                const d = document.createElement('div');
+                d.className = 'keypad-config-row';
+                d.innerHTML = `<input type="text" value="${escapeHtml(btn.name || '')}" oninput="keypadButtons[${i}].name=this.value; renderKeypad();" title="اسم الزر" placeholder="الاسم"><input type="text" value="${escapeHtml(btn.cmd || '')}" oninput="keypadButtons[${i}].cmd=this.value; renderKeypad();" title="الأمر" placeholder="الأمر"><label>لون<input type="color" value="${escapeHtml(btn.color || '#3d60cc')}" oninput="keypadButtons[${i}].color=this.value; renderKeypad();"></label>`;
                 list.appendChild(d);
             });
         }
         
-        function addNewButtonRow() { configButtons.push({name:"جديد", cmd:"f1", color:"#3d60cc"}); renderButtonsConfig(); }
-        function saveAllAndClose() { JSStore.setItem('userButtons', JSON.stringify(configButtons)); renderMainButtons(); pushToCloud(); closeSettings(); }
+        function addNewButtonRow() { configButtons.push({name:"جديد", cmd:"f1", color:"#3d60cc", useEnter:false}); renderButtonsConfig(); }
+        function saveAllAndClose() {
+            JSStore.setItem('userButtons', JSON.stringify(configButtons));
+            JSStore.setItem('keypadButtons', JSON.stringify(keypadButtons));
+            renderMainButtons();
+            renderKeypad();
+            pushToCloud();
+            closeSettings();
+        }
 
         function openKeyboard() { document.getElementById('keyboard-modal').style.display='block'; setTimeout(()=>document.getElementById('manual-data').focus(), 300); }
         function closeKeyboard() { document.getElementById('keyboard-modal').style.display='none'; }
@@ -1192,10 +1622,14 @@ async function sendFullSlot(i) {
 
         async function toggleFlash() {
             try {
-                const track = document.querySelector('video').srcObject.getVideoTracks()[0];
+                const video = document.querySelector('#reader video');
+                const stream = video && video.srcObject;
+                const track = stream && typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
+                if (!track) throw new Error('no camera');
                 isFlashOn = !isFlashOn;
                 await track.applyConstraints({ advanced: [{ torch: isFlashOn }] });
-                document.getElementById('flash-toggle').classList.toggle('active');
+                const flashBtn = document.getElementById('flash-toggle');
+                if (flashBtn) flashBtn.classList.toggle('active', isFlashOn);
             } catch(e) { alert("الفلاش غير متاح"); }
         }
 
@@ -1204,8 +1638,10 @@ async function sendFullSlot(i) {
             reloadStateFromStorage();
             const phone = JSStore.getItem('v_phone');
             renderMainButtons();
+            renderKeypad();
             renderSlots();
             renderProSlots();
+            setScannerIdleUI('idle');
             Transport.init({ store: JSStore, getPhone: () => (JSStore.getItem('v_phone') || null) });
             Transport.onStatus(updateConnectionBadge);
             updateConnectionBadge(Transport.status());
@@ -1217,26 +1653,205 @@ async function sendFullSlot(i) {
             } else {
                 document.getElementById('welcome-screen').style.display = 'none';
                 if (session.expiry && !isSubscribed(session.expiry)) showLockScreen(session.name, phone);
+                else startSmartScanner(currentCameraMode);
                 syncData();
-                startSmartScanner("environment");
             }
             refreshAppVersion();
             setTimeout(() => autoCheckUpdates(), 2500);
         };
 
-        async function startSmartScanner(mode) {
-            try {
-                if (html5Scanner) { await html5Scanner.stop(); }
-                html5Scanner = new Html5Qrcode("reader");
-                await html5Scanner.start({ facingMode: mode }, { fps: 25, qrbox: { width: 200, height: 150 }, aspectRatio: 1.0 }, onScanSuccess);
-            } catch (err) { console.error("Camera error", err); }
+        /* ===== Scanner lifecycle: idle pause + manual resume ===== */
+        function setScannerIdleUI(state, detail) {
+            const box = document.getElementById('scanner-idle');
+            if (!box) return;
+            box.hidden = (state === 'running');
+            box.classList.toggle('busy', state === 'starting');
+            box.classList.toggle('error', state === 'error');
+            const title = document.getElementById('scanner-idle-title');
+            const sub = document.getElementById('scanner-idle-sub');
+            const label = document.getElementById('scanner-start-label');
+            const iconUse = document.querySelector('#scanner-idle-icon use');
+            if (state === 'running') return;
+            if (state === 'starting') {
+                if (title) title.textContent = 'جاري تشغيل الكاميرا...';
+                if (sub) sub.textContent = 'يرجى الانتظار قليلاً';
+                if (iconUse) iconUse.setAttribute('href', '#i-camera');
+                return;
+            }
+            if (state === 'error') {
+                if (title) title.textContent = 'تعذر تشغيل الكاميرا';
+                if (sub) sub.textContent = detail || 'تأكد من السماح بالوصول للكاميرا ثم أعد المحاولة.';
+                if (label) label.textContent = 'إعادة المحاولة';
+                if (iconUse) iconUse.setAttribute('href', '#i-alert');
+                return;
+            }
+            // idle
+            if (title) title.textContent = 'الكاميرا في وضع الاستعداد';
+            if (sub) sub.textContent = 'اضغط «تشغيل» لبدء المسح بالكاميرا، أو استخدم الأزرار ولوحة الأرقام بالأسفل.';
+            if (label) label.textContent = 'تشغيل';
+            if (iconUse) iconUse.setAttribute('href', '#i-camera');
         }
 
-        let currentCameraMode = "environment";
-        function switchCamera() {
-            currentCameraMode = (currentCameraMode === "environment") ? "user" : "environment";
-            startSmartScanner(currentCameraMode);
+        function stopCameraTracks() {
+            try {
+                document.querySelectorAll('#reader video').forEach(v => {
+                    const stream = v.srcObject;
+                    if (stream && typeof stream.getTracks === 'function') {
+                        stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* ignore */ } });
+                    }
+                    try { v.srcObject = null; } catch (e) { /* ignore */ }
+                });
+            } catch (e) { /* ignore */ }
         }
+
+        function scheduleScannerIdle() {
+            if (scannerIdleTimer) { clearTimeout(scannerIdleTimer); scannerIdleTimer = null; }
+            if (scannerState !== 'running') return;
+            scannerIdleTimer = setTimeout(() => {
+                scannerIdleTimer = null;
+                if (scannerState === 'running') pauseScanner();
+            }, SCANNER_IDLE_MS);
+        }
+
+        function resetScannerIdle() {
+            if (scannerState === 'running') scheduleScannerIdle();
+        }
+
+        async function pauseScanner() {
+            if (scannerIdleTimer) { clearTimeout(scannerIdleTimer); scannerIdleTimer = null; }
+            scannerStartToken++;
+            const inst = html5Scanner;
+            html5Scanner = null;
+            scannerState = 'idle';
+            if (inst) {
+                try {
+                    await Promise.race([
+                        Promise.resolve(inst.stop()),
+                        new Promise(resolve => setTimeout(resolve, 1200))
+                    ]);
+                } catch (e) { /* scanner may not be running */ }
+                try { if (typeof inst.clear === 'function') inst.clear(); } catch (e) { /* ignore */ }
+            }
+            stopCameraTracks();
+            const reader = document.getElementById('reader');
+            if (reader) reader.innerHTML = '';
+            isFlashOn = false;
+            const flashBtn = document.getElementById('flash-toggle');
+            if (flashBtn) flashBtn.classList.remove('active');
+            setScannerIdleUI('idle');
+        }
+
+        async function resumeScanner() {
+            if (scannerState === 'starting' || scannerState === 'running') return;
+            const phone = JSStore.getItem('v_phone');
+            if (!phone) return;
+            const expiry = JSStore.getItem('v_expiry');
+            if (expiry && !isSubscribed(expiry)) { showLockScreen(JSStore.getItem('v_name'), phone); return; }
+            await startSmartScanner(currentCameraMode);
+        }
+
+        async function startSmartScanner(mode) {
+            if (scannerState === 'starting') return;
+            const targetMode = mode || currentCameraMode || 'environment';
+            currentCameraMode = targetMode;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                scannerState = 'error';
+                setScannerIdleUI('error', 'المتصفح لا يدعم الكاميرا. استخدم الإدخال اليدوي أو لوحة الأرقام.');
+                return;
+            }
+            if (scannerIdleTimer) { clearTimeout(scannerIdleTimer); scannerIdleTimer = null; }
+            scannerState = 'starting';
+            setScannerIdleUI('starting');
+            const token = ++scannerStartToken;
+            const reader = document.getElementById('reader');
+            if (html5Scanner) {
+                const old = html5Scanner;
+                html5Scanner = null;
+                try {
+                    await Promise.race([
+                        Promise.resolve(old.stop()),
+                        new Promise(resolve => setTimeout(resolve, 800))
+                    ]);
+                } catch (e) { /* ignore */ }
+                try { if (typeof old.clear === 'function') old.clear(); } catch (e) { /* ignore */ }
+            }
+            stopCameraTracks();
+            if (reader) reader.innerHTML = '';
+            if (token !== scannerStartToken) return;
+            const inst = new Html5Qrcode("reader", { verbose: false });
+            html5Scanner = inst;
+            let startTimer = null;
+            try {
+                const startPromise = inst.start(
+                    { facingMode: targetMode },
+                    { fps: 25, qrbox: { width: 200, height: 150 }, aspectRatio: 1.0 },
+                    onScanSuccess
+                );
+                // If a late start resolves after timeout/pause, release the camera immediately
+                startPromise.then(() => {
+                    if (token !== scannerStartToken) {
+                        try { Promise.resolve(inst.stop()).catch(() => {}); } catch (e) { /* ignore */ }
+                        setTimeout(stopCameraTracks, 300);
+                    }
+                }).catch(() => {});
+                await Promise.race([
+                    startPromise,
+                    new Promise((_, reject) => {
+                        startTimer = setTimeout(() => reject(new Error('camera-start-timeout')), 12000);
+                    })
+                ]);
+                if (startTimer) clearTimeout(startTimer);
+                if (token !== scannerStartToken) {
+                    try { await Promise.race([Promise.resolve(inst.stop()), new Promise(r => setTimeout(r, 800))]); } catch (e) { /* ignore */ }
+                    try { if (typeof inst.clear === 'function') inst.clear(); } catch (e) { /* ignore */ }
+                    stopCameraTracks();
+                    return;
+                }
+                scannerState = 'running';
+                setScannerIdleUI('running');
+                scheduleScannerIdle();
+            } catch (err) {
+                if (startTimer) clearTimeout(startTimer);
+                console.error("Camera error", err);
+                if (token !== scannerStartToken) return;
+                scannerStartToken++;
+                try {
+                    await Promise.race([
+                        Promise.resolve(inst.stop()),
+                        new Promise(resolve => setTimeout(resolve, 800))
+                    ]);
+                } catch (e) { /* ignore */ }
+                try { if (typeof inst.clear === 'function') inst.clear(); } catch (e) { /* ignore */ }
+                stopCameraTracks();
+                if (reader) reader.innerHTML = '';
+                if (html5Scanner === inst) html5Scanner = null;
+                scannerState = 'error';
+                let msg = 'تعذر تشغيل الكاميرا. تأكد من عدم استخدامها في تطبيق آخر ثم أعد المحاولة.';
+                if (err && err.name === 'NotAllowedError') msg = 'يرجى السماح للتطبيق باستخدام الكاميرا من إعدادات المتصفح ثم اضغط «إعادة المحاولة».';
+                else if (err && err.name === 'NotFoundError') msg = 'لم يتم العثور على كاميرا على هذا الجهاز.';
+                setScannerIdleUI('error', msg);
+            }
+        }
+
+        async function switchCamera() {
+            currentCameraMode = (currentCameraMode === "environment") ? "user" : "environment";
+            if (scannerState === 'idle') {
+                await resumeScanner();
+            } else {
+                await pauseScanner();
+                await startSmartScanner(currentCameraMode);
+            }
+        }
+
+        // Pause camera when the page is hidden to avoid a frozen/hung stream on return
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && (scannerState === 'running' || scannerState === 'starting')) pauseScanner();
+        });
+        window.addEventListener('pagehide', () => {
+            if (scannerState === 'running' || scannerState === 'starting') pauseScanner();
+        });
+        // Any touch/key interaction counts as activity and postpones the idle pause
+        ['pointerdown', 'keydown'].forEach(evt => document.addEventListener(evt, () => resetScannerIdle(), { passive: true }));
         /**
  * دالة الإرسال اليدوي: ترسل الكود الحالي وتحدث حالته بعلامة ✅
  */
@@ -1447,13 +2062,8 @@ function openEditProfileDialog() {
     // قفل الإعدادات فوراً عشان الـ Popup يظهر بوضوح
     closeSettings(); 
     
-    // لقط رقم الهاتف من الكارت الأسود تلقائياً
-    let userPhone = "";
-    const authBox = document.getElementById('auth-info');
-    if (authBox) {
-        const match = authBox.innerText.match(/📱 رقم:\s*(\d+)/);
-        if (match) userPhone = match[1];
-    }
+    // رقم الهاتف من الجلسة الحالية
+    let userPhone = JSStore.getItem('v_phone') || '';
 
     if (!userPhone) {
         Swal.fire('تنبيه ⚠️', 'لم يتم العثور على رقم الهاتف، يرجى إعادة تسجيل الدخول.', 'error');
@@ -1532,7 +2142,7 @@ function openEditProfileDialog() {
     });
 }
 
-/* ===== Transport / Backup / Updates UI (offline-first runtime) ===== */
+/* ===== Transport / Updates UI (offline-first runtime) ===== */
 function reloadStateFromStorage() {
     try {
         slots = JSStore.getJSON('v_slots', Array(10).fill().map(() => []));
@@ -1540,6 +2150,7 @@ function reloadStateFromStorage() {
         proSlots = JSStore.getJSON('v_pro_slots', Array(5).fill().map(() => []));
         proSlotNames = JSStore.getJSON('v_pro_slot_names', Array(5).fill().map((_, i) => `مشتريات ${i + 1}`));
         configButtons = JSStore.getJSON('userButtons', configButtons);
+        keypadButtons = normalizeKeypadButtons(JSStore.getJSON('keypadButtons', keypadButtons));
     } catch (e) { console.warn('reloadStateFromStorage', e); }
 }
 
@@ -1637,57 +2248,6 @@ async function discoverBridgesFromUI() {
         if (box) box.textContent = added.length ? ('✅ تمت إضافة: ' + added.join(' , ')) : 'تم العثور على جسور لكن بدون عناوين صالحة.';
         renderTransportSettings();
     } catch (e) { if (box) box.textContent = 'تعذر الاكتشاف: ' + ((e && e.message) || e); }
-}
-
-/* ---- Local backup export / import ---- */
-async function exportBackupFromUI() {
-    try {
-        const backup = JSStore.exportBackup();
-        const text = JSON.stringify(backup, null, 2);
-        const filename = `just-scan-backup-${backup.profile}-${new Date().toISOString().slice(0, 10)}.json`;
-        let saved = false;
-        if (window.JSDesktop && window.JSDesktop.saveBackup) {
-            const res = await window.JSDesktop.saveBackup(filename, text);
-            saved = !!(res && res.saved);
-        }
-        if (!saved) {
-            const blob = new Blob([text], { type: 'application/json' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-        }
-        const statusEl = document.getElementById('backup-status');
-        if (statusEl) statusEl.innerText = `✅ تم تصدير النسخة الاحتياطية (${filename})`;
-    } catch (e) { alert('فشل التصدير: ' + (e.message || e)); }
-}
-async function importBackupFromUI() {
-    if (window.JSDesktop && window.JSDesktop.pickBackup) {
-        try {
-            const res = await window.JSDesktop.pickBackup();
-            if (!res || res.canceled) return;
-            if (res.content) applyBackupText(res.content);
-        } catch (e) { alert('فشل الاستيراد: ' + (e.message || e)); }
-        return;
-    }
-    const input = document.getElementById('backup-file-input');
-    if (input) { input.value = ''; input.click(); }
-}
-async function importBackupFromFile(input) {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    try { applyBackupText(await file.text()); } catch (e) { alert('تعذر قراءة الملف: ' + (e.message || e)); }
-}
-function applyBackupText(text) {
-    if (!confirm('سيتم استبدال الفواتير والإعدادات المحلية للحساب الحالي ببيانات النسخة الاحتياطية. متابعة؟')) return;
-    try {
-        const n = JSStore.importBackup(text);
-        const statusEl = document.getElementById('backup-status');
-        if (statusEl) statusEl.innerText = `✅ تم استيراد ${n} عنصر — سيتم إعادة التحميل...`;
-        setTimeout(() => location.reload(), 600);
-    } catch (e) { alert('ملف النسخة غير صالح: ' + (e.message || e)); }
 }
 
 /* ---- Updates (auto check + manual check) ---- */

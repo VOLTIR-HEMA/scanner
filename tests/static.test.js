@@ -59,11 +59,61 @@ test('offline storage + transport hooks are wired into the app', () => {
     assert.ok(index.includes('src="js/updater.js"'));
     assert.ok(index.includes('Transport.send(message)'));
     assert.ok(index.includes('JSStore.flushOutbox()'));
-    assert.ok(index.includes('JSStore.exportBackup()'));
-    assert.ok(index.includes('JSStore.importBackup(text)'));
+    assert.ok(!index.includes('JSStore.exportBackup()'), 'backup UI must be removed from the mobile app');
+    assert.ok(!index.includes('JSStore.importBackup(text)'), 'backup UI must be removed from the mobile app');
     assert.ok(index.includes('Transport.connectSerial()'));
     assert.ok(index.includes('Transport.connectBluetooth()'));
     assert.ok(index.includes('transport-tab-content'));
+    const storageSrc = read('js/storage.js');
+    assert.ok(storageSrc.includes('exportBackup') && storageSrc.includes('importBackup'), 'storage backup APIs stay internal');
+});
+
+test('mobile web UI: expired logout, idle camera, custom icons, keypad toggle, simplified auth and no backup section', () => {
+    const index = read('index.html');
+
+    // 1) Expired-subscription screen has a logout button
+    const lockBlock = index.slice(index.indexOf('<div id="lock-screen">'), index.indexOf('<div id="welcome-screen"'));
+    assert.ok(lockBlock.includes('lock-logout-btn'));
+    assert.ok(/onclick="logout\(\)"/.test(lockBlock));
+
+    // 2) Camera pauses into an idle state and resumes with تشغيل
+    assert.ok(index.includes('id="scanner-idle"'));
+    assert.ok(index.includes('onclick="resumeScanner()"'));
+    assert.ok(index.includes('وقت الاستعداد') || index.includes('وضع الاستعداد'));
+    assert.ok(index.includes('function pauseScanner()'));
+    assert.ok(index.includes('SCANNER_IDLE_MS'));
+    assert.ok(index.includes('visibilitychange'));
+
+    // 3) Custom inline SVG icons, no emojis left in the top bar
+    assert.ok(index.includes('class="svg-sprite"'));
+    assert.ok(index.includes('<symbol id="i-brand"'));
+    const topBar = index.slice(index.indexOf('<div class="top-bar">'), index.indexOf('<div class="scanner-section">'));
+    assert.ok((topBar.match(/<svg class="ico"/g) || []).length >= 5, 'top bar uses 5 custom SVG icons');
+    ['🔦', '📷', '⌨️', '🔄', '⚙️'].forEach(e => assert.ok(!topBar.includes(e), 'top bar emoji must be removed: ' + e));
+
+    // 4) Status-box toggle + 9-grid keypad + configurable side keys
+    assert.ok(index.includes('id="layout-toggle"'));
+    assert.ok(index.includes('onclick="toggleKeypadMode()"'));
+    assert.ok(index.includes('id="keypad-panel"'));
+    assert.ok(index.includes('id="keypad-side"'));
+    assert.ok(index.includes('id="keypad-config-list"'));
+    assert.ok(index.includes('keypadButtons'));
+    for (let d = 0; d <= 9; d++) assert.ok(index.includes(`onclick="keypadPressDigit('${d}')"`), 'digit ' + d);
+
+    // 5) Digits only fill the buffer; Enter must be pressed manually
+    const digitFn = index.slice(index.indexOf('function keypadPressDigit('), index.indexOf('function keypadPressEnter('));
+    assert.ok(!digitFn.includes('masterSend') && !digitFn.includes('_ent'), 'digit key must not send or auto-enter');
+    assert.ok(index.includes("masterSend(value + '_ent')"), 'Enter key sends buffer + enter');
+
+    // 6) Login/signup ask for phone + password only
+    const regFn = index.slice(index.indexOf('async function handleSignup()'), index.indexOf('async function logout()'));
+    assert.ok(regFn.includes("getElementById('reg-phone')") && regFn.includes("getElementById('reg-pass')"));
+    assert.ok(!regFn.includes('reg-name') && !regFn.includes('reg-act'));
+    assert.ok(index.includes('id="reg-phone"') && index.includes('id="reg-pass"'));
+    assert.ok(!index.includes('id="reg-name"') && !index.includes('id="reg-act"'));
+
+    // 7) Backup section removed completely from the mobile app
+    assert.ok(!/backup/i.test(index), 'index.html must not contain backup UI or handlers');
 });
 
 test('versions stay in sync across app, package and bridge', () => {
