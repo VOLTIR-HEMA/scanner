@@ -1,4 +1,4 @@
-# Just Scan v4.3.0 — desktop background agent (Just Scan Control)
+# Just Scan v4.3.1 — desktop background agent (Just Scan Control)
 
 The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
 with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
@@ -8,7 +8,11 @@ types received commands into the active PC application. Clicking the tray icon s
 The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
 it is **not shipped inside the desktop installer** anymore.
 
-Mobile web app v4.3.0 UI updates:
+Mobile web app v4.3.1 UI updates:
+- Self-refresh guard: if GitHub Pages / the Android WebView serves an older cached copy, the page checks the
+  latest `APP_VERSION` / `ADMIN_VERSION` in the background and reloads once from the network.
+- Settings tabs use the custom inline-SVG chevron instead of text arrows, and labels/version numbers render cleanly in RTL.
+- Admin page shows the deployed page version (`4.3.1`) and refreshes stale cached copies the same way.
 - Expired-subscription screen now has a **تسجيل الخروج** button.
 - Camera automatically pauses into a stable idle state after 60s without activity (or when the page is hidden),
   and resumes with the **تشغيل** button without reopening the app.
@@ -102,7 +106,7 @@ Settings → **النقل والاتصال**:
 - CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
   installer + `latest.yml` to GitHub Releases.
 - Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
-  `VERSION` in `bridge/server.js`, commit, then `git tag v4.3.0 && git push origin v4.3.0`.
+  `VERSION` in `bridge/server.js`, commit, then `git tag v4.3.1 && git push origin v4.3.1`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
 - `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and

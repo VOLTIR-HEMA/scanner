@@ -2,6 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>إدارة Voltir Pro - لوحة التحكم</title>
     <style>
         :root { --primary: #38bdf8; --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; }
@@ -41,7 +45,7 @@
         <h2 style="margin: 0;">🛡️ إدارة المشتركين</h2>
         <div style="display: flex; gap: 10px;">
             <button onclick="openAddUserModal()" class="btn" style="background: #3b82f6; color: white; padding: 8px 15px;">➕ إضافة مستخدم</button>
-            <button id="refreshBtn" onclick="loadUsers()" class="btn btn-action" style="background: #28a745; padding: 8px 15px;">🔄 تحديث البيانات</button>
+            <button id="refreshBtn" onclick="loadUsers(); ensureLatestAdminBuild();" class="btn btn-action" style="background: #28a745; padding: 8px 15px;">🔄 تحديث البيانات</button>
         </div>
     </div>
 
@@ -53,11 +57,12 @@
 
     <input type="text" id="searchInput" onkeyup="filterUsers()" placeholder="🔍 ابحث بالاسم أو الرقم..." style="margin-bottom: 15px;">
     
-    <div style="display: flex; gap: 8px; margin-bottom: 20px; align-items: center;">
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; align-items: center;">
         <span style="font-size: 0.9em; color: #64748b;">عرض حسب الصلاحية:</span>
         <button id="filter-all" onclick="setFilter('all')" class="filter-btn active">الكل</button>
         <button id="filter-active" onclick="setFilter('active')" class="filter-btn">النشطين فقط</button>
         <button id="filter-expired" onclick="setFilter('expired')" class="filter-btn">المنتهيين فقط</button>
+        <span style="margin-inline-start:auto; font-size:0.78em; color:#64748b; white-space:nowrap;">نسخة الصفحة <span dir="ltr" id="admin-version-label">4.3.1</span></span>
     </div>
 
     <div id="userList"></div>
@@ -69,6 +74,7 @@
 
 <script>
     const DB_URL = "https://just-scan-19ce1-default-rtdb.firebaseio.com/users";
+    const ADMIN_VERSION = '4.3.1';
     let users = [];
 
     let currentFilter = 'all'; // لمتابعة الفلتر المختار حالياً
@@ -397,7 +403,43 @@
         btn.innerText = "🚀 إنشاء الحساب وتفعيله";
     }
 
-    window.onload = loadUsers;
+    /* ---- Self-refresh: bypass stale cached copies of this admin page (GitHub Pages / WebView cache) ---- */
+    function parseAdminVersionParts(v) { return String(v || '0').split(/[^0-9]+/).filter(Boolean).map(Number); }
+    function isNewerAdminVersion(remote, local) {
+        const a = parseAdminVersionParts(remote), b = parseAdminVersionParts(local);
+        const n = Math.max(a.length, b.length);
+        for (let i = 0; i < n; i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y; }
+        return false;
+    }
+    let __adminBuildCheckBusy = false;
+    async function ensureLatestAdminBuild() {
+        if (__adminBuildCheckBusy || !/^https?:$/.test(location.protocol)) return;
+        __adminBuildCheckBusy = true;
+        try {
+            const res = await fetch(location.pathname + '?__fresh=' + Date.now(), { cache: 'no-store' });
+            if (!res.ok) return;
+            const txt = await res.text();
+            const m = txt.match(/const ADMIN_VERSION = '([^']+)'/);
+            if (!m || !isNewerAdminVersion(m[1], ADMIN_VERSION)) return;
+            const guardKey = 'js.adminReload.' + m[1];
+            try { if (sessionStorage.getItem(guardKey)) return; sessionStorage.setItem(guardKey, '1'); } catch (e) { /* ignore */ }
+            const url = new URL(location.href);
+            url.searchParams.set('__v', m[1] + '-' + Date.now());
+            location.replace(url.toString());
+        } catch (e) { /* offline — try again later */ }
+        finally { __adminBuildCheckBusy = false; }
+    }
+
+    window.onload = function () {
+        loadUsers();
+        setTimeout(() => ensureLatestAdminBuild(), 1200);
+        setInterval(() => ensureLatestAdminBuild(), 5 * 60 * 1000);
+    };
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) ensureLatestAdminBuild();
+        });
+    }
 </script>
 </body>
 </html>

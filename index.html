@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Just Scan Pro - Total Edition</title>
     <script src="vendor/html5-qrcode.min.js"></script>
     <style>
@@ -379,7 +382,12 @@
 .settings-tab-btn .arrow {
     font-size: 12px;
     transition: transform 0.3s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
 }
+.settings-tab-btn .arrow .ico { width: 16px; height: 16px; }
 /* ستايل لما التبويب يفتح */
 .settings-tab-btn.active .arrow {
     transform: rotate(180deg);
@@ -585,9 +593,12 @@
                 <path d="M19 12H9"/>
             </symbol>
             <symbol id="i-login" viewBox="0 0 24 24">
-                <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
-                <path d="M3 12h11"/>
-                <path d="M10 8l4 4-4 4"/>
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                <path d="M3 12h12"/>
+                <path d="M11 8l4 4-4 4"/>
+            </symbol>
+            <symbol id="i-chevron" viewBox="0 0 24 24">
+                <path d="M6 9l6 6 6-6"/>
             </symbol>
             <symbol id="i-user" viewBox="0 0 24 24">
                 <circle cx="12" cy="8" r="4"/>
@@ -658,7 +669,7 @@
     <div id="welcome-screen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center;">
         <span class="brand-mark" style="width: 68px; height: 68px; border-radius: 20px; margin-bottom: 18px;"><svg class="ico" style="width: 40px; height: 40px;" aria-hidden="true"><use href="#i-brand"></use></svg></span>
         <h1 style="color: var(--primary); font-size: 3rem; margin-bottom: 0;">Just Scan</h1>
-        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.3.0 — Offline Edition</p>
+        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.3.1 — Offline Edition</p>
         <button class="welcome-btn" onclick="document.getElementById('welcome-screen').style.display='none'; openSettings();" style="background: var(--primary); color: white; border: none; padding: 18px 42px; border-radius: 15px; font-weight: bold; font-size: 1.1rem; cursor: pointer;"><svg class="ico" aria-hidden="true"><use href="#i-login"></use></svg>بدء تسجيل الدخول</button>
     <div class="support-buttons-container" style="margin-top: 40px;">
     <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg>موقعنا الرسمي</a>
@@ -786,7 +797,7 @@
         <h2 class="modal-title" style="color: var(--primary); margin-top: 0;"><svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg>الإعدادات</h2>
         
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('account-tab-content')">
-            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-user"></use></svg> بيانات الحساب والاشتراك</span> <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-user"></use></svg> بيانات الحساب والاشتراك</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
         </button>
         <div id="account-tab-content" class="settings-tab-content">
             <div id="auth-info" style="background: #000; padding: 15px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 15px;">
@@ -798,7 +809,7 @@
         </div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('buttons-tab-content')">
-            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-command"></use></svg> تخصيص أزرار الاختصارات ولوحة الأرقام</span> <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-command"></use></svg> تخصيص أزرار الاختصارات ولوحة الأرقام</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
         </button>
         <div id="buttons-tab-content" class="settings-tab-content">
             <h4 style="margin-top: 0; margin-bottom: 10px;">تخصيص الأزرار:</h4>
@@ -809,12 +820,12 @@
         </div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('transport-tab-content')">
-            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-plug"></use></svg> النقل والاتصال (LAN / Serial / Bluetooth)</span> <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-plug"></use></svg> النقل والاتصال</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
         </button>
         <div id="transport-tab-content" class="settings-tab-content"></div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('update-tab-content')">
-            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (v<span id="app-version-label">4.3.0</span>)</span> <span class="arrow">▼</span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (<span dir="ltr">v<span id="app-version-label">4.3.1</span></span>)</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
         </button>
         <div id="update-tab-content" class="settings-tab-content">
             <div id="update-status" style="color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px;">اضغط للتحقق من وجود تحديث جديد.</div>
@@ -852,7 +863,7 @@
 </div>
     <script>
         /* ===== Just Scan offline-first runtime ===== */
-        const APP_VERSION = '4.3.0';
+        const APP_VERSION = '4.3.1';
         const JSStore = JSStorage.create({
             storage: (function () { try { return window.localStorage; } catch (e) { return null; } })(),
             indexedDB: window.indexedDB || null
@@ -1658,6 +1669,9 @@ async function sendFullSlot(i) {
             }
             refreshAppVersion();
             setTimeout(() => autoCheckUpdates(), 2500);
+            // Self-refresh if the WebView / GitHub Pages cache served an older build
+            setTimeout(() => ensureLatestAppBuild(), 1200);
+            setInterval(() => ensureLatestAppBuild(), 5 * 60 * 1000);
         };
 
         /* ===== Scanner lifecycle: idle pause + manual resume ===== */
@@ -1846,6 +1860,7 @@ async function sendFullSlot(i) {
         // Pause camera when the page is hidden to avoid a frozen/hung stream on return
         document.addEventListener('visibilitychange', () => {
             if (document.hidden && (scannerState === 'running' || scannerState === 'starting')) pauseScanner();
+            if (!document.hidden && typeof ensureLatestAppBuild === 'function') ensureLatestAppBuild();
         });
         window.addEventListener('pagehide', () => {
             if (scannerState === 'running' || scannerState === 'starting') pauseScanner();
@@ -2258,6 +2273,32 @@ async function refreshAppVersion() {
     try { if (window.JSDesktop && window.JSDesktop.getVersion) v = await window.JSDesktop.getVersion(); } catch (e) { /* ignore */ }
     const el = document.getElementById('app-version-label');
     if (el) el.textContent = v;
+}
+/* ---- Self-refresh: if GitHub Pages / Android WebView cached an older build, reload once from network ---- */
+function parseAppVersionParts(v) { return String(v || '0').split(/[^0-9]+/).filter(Boolean).map(Number); }
+function isNewerAppVersion(remote, local) {
+    const a = parseAppVersionParts(remote), b = parseAppVersionParts(local);
+    const n = Math.max(a.length, b.length);
+    for (let i = 0; i < n; i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y; }
+    return false;
+}
+let __appBuildCheckBusy = false;
+async function ensureLatestAppBuild() {
+    if (__appBuildCheckBusy || !/^https?:$/.test(location.protocol)) return;
+    __appBuildCheckBusy = true;
+    try {
+        const res = await fetch(location.pathname + '?__fresh=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const txt = await res.text();
+        const m = txt.match(/const APP_VERSION = '([^']+)'/);
+        if (!m || !isNewerAppVersion(m[1], APP_VERSION)) return;
+        const guardKey = 'js.buildReload.' + m[1];
+        try { if (sessionStorage.getItem(guardKey)) return; sessionStorage.setItem(guardKey, '1'); } catch (e) { /* ignore */ }
+        const url = new URL(location.href);
+        url.searchParams.set('__v', m[1] + '-' + Date.now());
+        location.replace(url.toString());
+    } catch (e) { /* offline — try again later */ }
+    finally { __appBuildCheckBusy = false; }
 }
 function handleDesktopUpdateEvent(ev) {
     if (!ev || !ev.state) return;
