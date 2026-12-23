@@ -1,7 +1,8 @@
 /*
  * Just Scan - offline-first multi-transport layer
  * Transports: LAN WebSocket bridges (multiple, auto-reconnect), Web Serial, Web Bluetooth (BLE UART),
- * plus legacy ntfy.sh cloud relay as an optional fallback. Messages are queued while offline
+ * Firebase Realtime Database command queue for the Just Scan desktop background agent, plus the
+ * legacy ntfy.sh cloud relay as a last-resort fallback. Messages are queued while offline
  * and flushed as soon as any local transport connects (or the device is back online).
  */
 (function (root, factory) {
@@ -11,14 +12,16 @@
     'use strict';
 
     const DEFAULT_NTFY_BASE = 'https://ntfy.sh/';
+    const DEFAULT_FIREBASE_ROOT = 'https://just-scan-19ce1-default-rtdb.firebaseio.com';
     const SPECIAL_KEYS = { enter: 'Enter', esc: 'Escape', escape: 'Escape', tab: 'Tab', backspace: 'Backspace', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', delete: 'Delete', space: 'Space' };
     for (let i = 1; i <= 12; i++) SPECIAL_KEYS['f' + i] = 'F' + i;
 
     const DEFAULT_CONFIG = {
-        channels: { lan: true, serial: true, bluetooth: true, ntfy: true },
+        channels: { lan: true, serial: true, bluetooth: true, firebase: true, ntfy: true },
         bridges: [],
         serial: { baudRate: 9600 },
-        bluetooth: { service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e', tx: '6e400002-b5a3-f393-e0a9-e50e24dcca9e' }
+        bluetooth: { service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e', tx: '6e400002-b5a3-f393-e0a9-e50e24dcca9e' },
+        firebaseRoot: DEFAULT_FIREBASE_ROOT
     };
 
     function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
@@ -30,8 +33,13 @@
         if (Array.isArray(extra.bridges)) out.bridges = extra.bridges.filter(b => b && b.url).map(b => ({ url: normalizeBridgeUrl(b.url), name: b.name || b.url, token: b.token || '' }));
         if (extra.serial) Object.assign(out.serial, extra.serial);
         if (extra.bluetooth) Object.assign(out.bluetooth, extra.bluetooth);
+        if (typeof extra.firebaseRoot === 'string' && extra.firebaseRoot.trim()) out.firebaseRoot = extra.firebaseRoot.trim();
         return out;
     }
+
+    function firebaseBase(cfg) { return String((cfg && cfg.firebaseRoot) || DEFAULT_FIREBASE_ROOT).trim().replace(/\/+$/, ''); }
+    function firebaseCommandsUrl(cfg, phone) { return firebaseBase(cfg) + '/desktop/' + encodeURIComponent(phone) + '/commands.json'; }
+    function firebaseStatusUrl(cfg, phone) { return firebaseBase(cfg) + '/desktop/' + encodeURIComponent(phone) + '/status.json'; }
 
     function normalizeBridgeUrl(input) {
         let u = String(input || '').trim();
@@ -188,6 +196,7 @@
             const lan = connectedLan().length;
             const serial = serialConnected;
             const bluetooth = bleConnected;
+            const firebase = !!(cfg.channels.firebase && phoneGetter());
             const ntfy = !!(cfg.channels.ntfy && phoneGetter());
             const online = !!onlineImpl();
             let text, onlineState;
@@ -195,9 +204,10 @@
             else if (cfg.channels.serial && serial) { text = 'Serial متصل ●'; onlineState = true; }
             else if (cfg.channels.bluetooth && bluetooth) { text = 'Bluetooth متصل ●'; onlineState = true; }
             else if (pending.length > 0) { text = 'غير متصل — ' + pending.length + ' بالانتظار'; onlineState = false; }
+            else if (firebase && online) { text = 'جاهز (Firebase — الكمبيوتر) ●'; onlineState = true; }
             else if (ntfy && online) { text = 'جاهز (سحابة احتياطية) ●'; onlineState = true; }
             else { text = 'غير متصل — جاهز للعمل أوفلاين'; onlineState = false; }
-            return { lan, lanTotal: links.size, serial, bluetooth, ntfy, pending: pending.length, online, text, connected: onlineState };
+            return { lan, lanTotal: links.size, serial, bluetooth, firebase, ntfy, pending: pending.length, online, text, connected: onlineState };
         }
 
         function connectedLan() {
@@ -251,7 +261,7 @@
         }
         function tryNtfy(message, requeueOnFail) {
             const phone = phoneGetter();
-            if (!phone || !fetchImpl) return Promise.resolve(false);
+            if (!phone || !fetchImpl || !cfg.channels.ntfy) return Promise.resolve(false);
             const url = ntfyBase + encodeURIComponent('voltir_' + phone);
             return Promise.resolve().then(() => fetchImpl(url, { method: 'POST', body: String(message == null ? '' : message) })).then(res => {
                 if (res && res.ok === false) throw new Error('ntfy ' + res.status);
@@ -261,19 +271,49 @@
                 return false;
             });
         }
+        function tryFirebase(message, requeueOnFail) {
+            const phone = phoneGetter();
+            if (!phone || !fetchImpl || !cfg.channels.firebase) return Promise.resolve(false);
+            const url = firebaseCommandsUrl(cfg, phone);
+            const body = JSON.stringify({
+                message: String(message == null ? '' : message),
+                ts: Date.now(),
+                id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+                from: 'mobile'
+            });
+            return Promise.resolve().then(() => fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })).then(res => {
+                if (res && res.ok === false) throw new Error('firebase ' + res.status);
+                return true;
+            }).catch(() => {
+                if (requeueOnFail) enqueuePending(message);
+                return false;
+            });
+        }
+        // Cloud delivery order: Firebase (desktop agent) first, legacy ntfy relay as fallback.
+        async function deliverCloud(message, requeueOnFail) {
+            if (!phoneGetter() || !fetchImpl) {
+                if (requeueOnFail) enqueuePending(message);
+                return { firebase: false, ntfy: false };
+            }
+            if (cfg.channels.firebase && await tryFirebase(message, false)) return { firebase: true, ntfy: false };
+            if (cfg.channels.ntfy && await tryNtfy(message, false)) return { firebase: false, ntfy: true };
+            if (requeueOnFail) enqueuePending(message);
+            return { firebase: false, ntfy: false };
+        }
 
         function send(message) {
             const local = tryLocal(message);
             if (local.lan || local.serial || local.bluetooth) {
                 emitStatus();
-                return { ...local, ntfy: false, queued: false };
+                return { ...local, firebase: false, ntfy: false, queued: false };
             }
-            if (cfg.channels.ntfy && phoneGetter()) {
-                tryNtfy(message, true);
-                return { lan: 0, serial: false, bluetooth: false, ntfy: true, queued: false };
+            if (phoneGetter() && fetchImpl && (cfg.channels.firebase || cfg.channels.ntfy)) {
+                const firebaseFirst = !!cfg.channels.firebase;
+                deliverCloud(message, true);
+                return { lan: 0, serial: false, bluetooth: false, firebase: firebaseFirst, ntfy: !firebaseFirst, queued: false };
             }
             enqueuePending(message);
-            return { lan: 0, serial: false, bluetooth: false, ntfy: false, queued: true };
+            return { lan: 0, serial: false, bluetooth: false, firebase: false, ntfy: false, queued: true };
         }
 
         function flushPending() {
@@ -286,12 +326,16 @@
             persistPending(); emitStatus();
         }
         async function flushViaNtfy() {
-            if (!(cfg.channels.ntfy && phoneGetter() && onlineImpl())) return 0;
+            if (!(phoneGetter() && onlineImpl() && (cfg.channels.firebase || cfg.channels.ntfy))) return 0;
             if (hasLocalConnected()) { flushPending(); return 0; }
             const items = pending.splice(0, pending.length);
             persistPending();
             let ok = 0;
-            for (const it of items) { if (await tryNtfy(it.message, true)) ok++; }
+            for (const it of items) {
+                const r = await deliverCloud(it.message, false);
+                if (r.firebase || r.ntfy) ok++; else pending.push(it);
+            }
+            if (pending.length) { pending.sort((a, b) => (a.ts || 0) - (b.ts || 0)); persistPending(); }
             emitStatus();
             return ok;
         }
@@ -356,11 +400,27 @@
         }
 
         // ---- Discovery ----
+        // When there is no desktop hooks (web/PWA on the phone), read the PC agent's presence record
+        // from Firebase: it publishes its LAN WebSocket URLs so the phone can prefer a direct local link.
+        function discoverViaFirebase() {
+            const phone = phoneGetter();
+            if (!phone || !fetchImpl) return Promise.resolve([]);
+            const url = firebaseStatusUrl(cfg, phone);
+            return Promise.resolve().then(() => fetchImpl(url, { cache: 'no-store' })).then(res => {
+                if (!res || res.ok === false) return [];
+                return Promise.resolve(res.json()).then(st => {
+                    if (!st || st.online === false || !st.lan) return [];
+                    const urls = Array.isArray(st.lan.urls) ? st.lan.urls.map(u => normalizeBridgeUrl(u)).filter(Boolean) : [];
+                    if (!urls.length) return [];
+                    return [{ name: 'Just Scan — ' + (st.device || phone), urls, source: 'firebase' }];
+                });
+            }).catch(() => []);
+        }
         function discover(timeoutMs) {
             if (discoverImpl) return Promise.resolve(discoverImpl(timeoutMs));
             if (typeof window !== 'undefined' && window.JSDesktop && window.JSDesktop.discoverBridges) return window.JSDesktop.discoverBridges();
             if (typeof window !== 'undefined' && window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) return window.__TAURI__.core.invoke('discover_bridges');
-            return Promise.resolve([]);
+            return discoverViaFirebase();
         }
 
         // ---- Lifecycle ----
@@ -397,6 +457,7 @@
             status, onStatus(cb) { statusListeners.push(cb); return () => { statusListeners = statusListeners.filter(f => f !== cb); }; },
             getConfig() { return clone(cfg); },
             setChannel(name, on) { if (name in cfg.channels) { cfg.channels[name] = !!on; saveConfig(); emitStatus(); if (on) { flushPending(); } } },
+            setFirebaseRoot(root) { if (typeof root === 'string' && root.trim()) { cfg.firebaseRoot = root.trim(); saveConfig(); } },
             setBaudRate(baud) { cfg.serial.baudRate = Number(baud) || 9600; saveConfig(); },
             getBridges() { return Array.from(links.values()).map(l => ({ url: l.url, name: l.name, status: l.status, lastError: l.lastError })); },
             getPending() { return pending.slice(); },
@@ -405,5 +466,5 @@
         return manager;
     }
 
-    return { DEFAULT_CONFIG, parseMessage, toSerialString, toBridgeFrame, normalizeBridgeUrl, mergeConfig, createLanLink, createManager, create: createManager };
+    return { DEFAULT_CONFIG, DEFAULT_FIREBASE_ROOT, parseMessage, toSerialString, toBridgeFrame, normalizeBridgeUrl, mergeConfig, createLanLink, createManager, create: createManager };
 });

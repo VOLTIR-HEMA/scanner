@@ -9,6 +9,9 @@ on:
     paths:
       - 'main.js'
       - 'preload.js'
+      - 'desktop.html'
+      - 'desktop.css'
+      - 'desktop.js'
       - 'bridge/**'
       - 'js/**'
       - 'vendor/**'
@@ -32,7 +35,7 @@ jobs:
           node-version: 22
       - run: npm ci --omit=optional || npm install
       - run: npm test
-      - run: node --check main.js && node --check preload.js && node --check bridge/server.js
+      - run: node --check main.js && node --check preload.js && node --check desktop.js && node --check bridge/server.js && node --check bridge/agent.js && node --check bridge/firebase.js && node --check bridge/keyboard.js
 
   build-windows:
     needs: test

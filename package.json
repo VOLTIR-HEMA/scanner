@@ -1,8 +1,8 @@
 {
   "name": "just-scan",
   "productName": "Just Scan",
-  "version": "4.1.0",
-  "description": "Just Scan Pro - offline-first barcode scanner, local invoice storage and LAN/Serial/Bluetooth bridge",
+  "version": "4.2.0",
+  "description": "Just Scan Control - Windows background agent that receives barcode commands from the Just Scan mobile app over Firebase, LAN, Bluetooth or auto-discovery",
   "main": "main.js",
   "author": "VoltiR",
   "license": "UNLICENSED",
@@ -11,8 +11,8 @@
     "start": "electron .",
     "bridge": "node bridge/server.js",
     "discover": "node bridge/discover.js",
-    "test": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js",
-    "check": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js",
+    "test": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js tests/agent.test.js",
+    "check": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js tests/agent.test.js",
     "pack": "electron-builder --win --dir",
     "dist": "electron-builder --win"
   },
@@ -22,7 +22,7 @@
     "ws": "^8.18.0"
   },
   "optionalDependencies": {
-    "serialport": "^12.1.0"
+    "serialport": "^13.0.0"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -32,19 +32,20 @@
     "appId": "com.voltir.justscan",
     "productName": "Just Scan",
     "copyright": "Copyright © 2026 VoltiR",
+    "npmRebuild": false,
     "directories": {
       "output": "dist",
       "buildResources": "build"
     },
     "files": [
-      "index.html",
-      "admin.html",
-      "beep.mp3",
-      "vendor/**/*",
-      "js/**/*",
+      "desktop.html",
+      "desktop.css",
+      "desktop.js",
       "main.js",
       "preload.js",
       "bridge/**/*",
+      "build/icon.ico",
+      "build/icon.png",
       "package.json"
     ],
     "win": {

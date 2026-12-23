@@ -14,7 +14,7 @@ const http = require('http');
 const os = require('os');
 const { WebSocketServer } = require('ws');
 
-const VERSION = '4.1.0';
+const VERSION = '4.2.0';
 const DEFAULT_PORT = 8765;
 const SERVICE_TYPE = 'justscan';
 
@@ -148,12 +148,18 @@ async function createBridgeServer(options) {
     async function applyInput(message) {
         state.inputCount++;
         state.lastInputAt = Date.now();
+        let handled = false;
+        if (typeof options.onInput === 'function') {
+            handled = true;
+            await options.onInput(message);
+        }
         if (state.serialReady && serialPort) {
             const s = toSerialString(message);
             if (s) await writeSerial(s);
         } else if (state.keyboardReady && nut) {
+            handled = true;
             await typeWithKeyboard(message);
-        } else {
+        } else if (!handled) {
             logger('input:', String(message));
         }
     }
@@ -183,6 +189,7 @@ async function createBridgeServer(options) {
         state.clients = wss.clients.size;
         sendJson(ws, { type: 'welcome', server: 'Just Scan Bridge', version: VERSION, port: state.port, tokenRequired: !!token });
         broadcast({ type: 'clients', count: state.clients });
+        if (typeof options.onClientsChange === 'function') { try { options.onClientsChange(state.clients); } catch (e) { /* ignore */ } }
         logger('client connected (' + state.clients + ' total)');
 
         ws.on('message', (raw) => {
@@ -199,7 +206,11 @@ async function createBridgeServer(options) {
                     .catch(err => sendJson(ws, { type: 'ack', id: msg.id, ok: false, error: String((err && err.message) || err) }));
             }
         });
-        ws.on('close', () => { state.clients = wss.clients.size; broadcast({ type: 'clients', count: state.clients }); });
+        ws.on('close', () => {
+            state.clients = wss.clients.size;
+            broadcast({ type: 'clients', count: state.clients });
+            if (typeof options.onClientsChange === 'function') { try { options.onClientsChange(state.clients); } catch (e) { /* ignore */ } }
+        });
         ws.on('error', () => { /* ignore */ });
     });
 

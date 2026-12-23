@@ -24,7 +24,7 @@ test('all application scripts parse without syntax errors', () => {
             assert.doesNotThrow(() => new vm.Script(code, { filename: f + '#inline' + i }), f + ' inline script ' + i);
         });
     });
-    ['js/storage.js', 'js/transport.js', 'js/updater.js', 'main.js', 'preload.js', 'bridge/server.js', 'bridge/discover.js'].forEach(f => {
+    ['js/storage.js', 'js/transport.js', 'js/updater.js', 'main.js', 'preload.js', 'desktop.js', 'bridge/server.js', 'bridge/discover.js', 'bridge/firebase.js', 'bridge/keyboard.js', 'bridge/agent.js'].forEach(f => {
         assert.doesNotThrow(() => new vm.Script(read(f), { filename: f }), f);
     });
 });
@@ -74,10 +74,38 @@ test('versions stay in sync across app, package and bridge', () => {
     assert.equal(m[1], pkg.version);
     const bridge = require('../bridge/server.js');
     assert.equal(bridge.VERSION, pkg.version);
-    assert.ok(pkg.build.files.includes('vendor/**/*'));
+    const lock = JSON.parse(read('package-lock.json'));
+    assert.equal(lock.version, pkg.version);
+    assert.equal(lock.packages[''].version, pkg.version);
+    // Desktop build = background agent control panel only; the scanner web/PWA UI stays in the repo but is not shipped.
+    ['desktop.html', 'desktop.css', 'desktop.js', 'main.js', 'preload.js', 'bridge/**/*', 'build/icon.ico', 'package.json'].forEach(f => {
+        assert.ok(pkg.build.files.includes(f), 'desktop package must include ' + f);
+    });
+    ['index.html', 'admin.html', 'beep.mp3', 'vendor/**/*', 'js/**/*'].forEach(f => {
+        assert.ok(!pkg.build.files.includes(f), 'desktop package must not ship mobile/web UI file ' + f);
+    });
+    assert.ok(fs.existsSync(path.join(ROOT, 'index.html')), 'mobile web app stays in the repository');
+    assert.ok(fs.existsSync(path.join(ROOT, 'admin.html')), 'admin page stays in the repository');
     assert.equal(pkg.build.nsis.perMachine, false, 'installer must install per-user, not machine-wide');
     assert.equal(pkg.build.publish[0].owner, 'VOLTIR-HEMA');
     assert.equal(pkg.build.publish[0].repo, 'scanner');
+    assert.ok(pkg.optionalDependencies && pkg.optionalDependencies.serialport, 'serialport must stay an optional dependency');
+});
+
+test('desktop agent control panel is offline/self-contained and exposes only the JSControl preload API', () => {
+    const html = read('desktop.html');
+    assert.ok(!/<script[^>]+src="https?:\/\//i.test(html));
+    assert.ok(!/<link[^>]+href="https?:\/\//i.test(html));
+    assert.ok(html.includes('Content-Security-Policy'));
+    assert.ok(html.includes('desktop.js') && html.includes('desktop.css'));
+    assert.ok(html.includes('دخول وربط الكمبيوتر'));
+    assert.ok(html.includes('data-channel="internet"') && html.includes('data-channel="lan"') && html.includes('data-channel="bluetooth"') && html.includes('data-channel="auto"'));
+    const preload = read('preload.js');
+    assert.ok(preload.includes('contextBridge.exposeInMainWorld(\'JSControl\''));
+    const main = read('main.js');
+    assert.ok(main.includes('Tray') && main.includes('skipTaskbar: true') && main.includes('setLoginItemSettings'));
+    assert.ok(main.includes("loadFile(path.join(__dirname, 'desktop.html'))"));
+    assert.ok(!main.includes("loadFile(path.join(__dirname, 'index.html'))"), 'desktop app must not load the mobile scanner UI');
 });
 
 test('multi-user installer/session config: Electron userData is per OS user and no credentials are baked in', () => {

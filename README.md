@@ -1,86 +1,101 @@
-# Just Scan Pro v4.1.0 — Offline Edition
+# Just Scan v4.2.0 — desktop background agent (Just Scan Control)
 
-Barcode scanner + invoices app (Arabic RTL) with a native Electron desktop app, offline-first local storage,
-multi-transport remote control (LAN / Serial / Bluetooth BLE) and optional cloud fallback.
+The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
+with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
+types received commands into the active PC application. Clicking the tray icon shows a small dark status box
+(**متصل / غير متصل**) with the connection methods and last command.
 
-The web app (`index.html`, `admin.html`) still works on GitHub Pages / Android as before.
+The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
+it is **not shipped inside the desktop installer** anymore.
 
-## 1. Native desktop app (Electron)
+## 1. Desktop app (Electron)
 
-- `main.js` / `preload.js`: hardened native shell (`contextIsolation: true`, `nodeIntegration: false`).
-- **Embedded LAN bridge**: the desktop app itself is a Just Scan Bridge (WebSocket + mDNS) on port `8765`.
-- Offline UI: `html5-qrcode` and `SweetAlert2` are vendored in `vendor/` (no CDN scripts).
-- Per-user data: Electron stores app data in the current Windows user profile (`%APPDATA%\Just Scan`).
-- Installer: NSIS, **per-user by default** (`perMachine: false`, optional custom path), no admin/dev account baked in.
+- `desktop.html` / `desktop.css` / `desktop.js`: compact Arabic RTL control panel (login + tray status popup).
+- `main.js` / `preload.js`: tray, frameless popup near the tray icon, single-instance lock, auto-launch with
+  Windows, notifications, `electron-updater`, hardened renderer (`contextIsolation: true`, `nodeIntegration: false`,
+  `sandbox: true`, CSP `default-src 'self'`, preload exposes only `window.JSControl`).
+- **First run**: phone + password login against Firebase `users/<phone>` (online only for this check). The password
+  is never stored; only `{phone, name, expiry, loggedInAt}` is kept locally. The account is re-checked in the
+  background (deleted/banned → forced logout + login window).
+- **After login** the window disappears to the tray and a notification confirms it is running in the background.
+  Closing the popup hides it; quitting is done from the tray menu (offline presence is written on logout/quit).
+- Settings: `%APPDATA%\Just Scan\agent-settings.json` (`session`, `channels`, `lan`, `bluetooth`, `autoLaunch`).
+
+Connection methods (toggleable in the popup, stored per PC):
+
+| Method | How it works |
+| --- | --- |
+| إنترنت (Firebase) | PC listens on `/desktop/<phone>/commands.json` via RTDB REST SSE (auto-reconnect) and executes commands; publishes presence at `/desktop/<phone>/status.json` every ~25s. |
+| شبكة محلية (LAN) | Embedded Just Scan Bridge (WebSocket + mDNS `_justscan._tcp`, port `8765`, optional token) using the same `bridge/server.js`. |
+| بلوتوث | Paired Bluetooth SPP / serial COM port via optional `serialport` (auto-picks a Bluetooth port when auto-discovery is on; manual COM port dropdown otherwise). Reads newline-delimited messages. |
+| اكتشاف تلقائي | Advertises mDNS, scans for other bridges, auto-selects a Bluetooth COM port, and publishes LAN URLs in Firebase so the phone can prefer a direct local link. |
+
+Command execution: `bridge/keyboard.js` keeps one hidden PowerShell helper (`bridge/keyboard-helper.ps1`,
+Win32 `SendInput`) alive and streams typed text / key combinations to the foreground window. Wire format is
+legacy-compatible: `12345_ent` → text + Enter, `enter` / `f8` / `esc` / `win` / `start` → key tap,
+`ctrl+shift+esc` → combo, anything else → literal text (so `A+B` is typed as text).
 
 ```bash
-npm install          # Node 22+
-npm start            # run desktop app in dev
-npm test             # unit + static + bridge protocol tests (21 tests)
+npm install          # Node 22+ (serialport is optional)
+npm start            # run desktop agent in dev
+npm test             # unit + static + bridge + agent tests (31 tests)
 npm run pack         # unpacked build -> dist/win-unpacked
 npm run dist         # Windows installer -> dist/Just-Scan-Setup-<version>.exe (+ latest.yml)
 ```
 
-Bridge CLI / discovery (same code as embedded bridge):
+Bridge CLI / discovery (same embedded LAN bridge code):
 
 ```bash
-npm run bridge -- --port 8765 --serial COM3 --baud 9600        # serial/COM wedge output (serialport optional dep)
-npm run bridge -- --port 8765 --keyboard                        # keyboard injection (needs: npm i @nut-tree-fork/nut-js)
-npm run discover                                                # find bridges via mDNS (_justscan._tcp)
+npm run bridge -- --port 8765 --serial COM3 --baud 9600
+npm run bridge -- --port 8765 --keyboard
+npm run discover
 ```
 
 Bridge protocol (JSON over WebSocket, `ws://<pc-ip>:8765`): `{v:1,type:"input",id,ts,message,token?}`;
 replies `{type:"welcome"}`, `{type:"ack",id,ok}`, `{type:"error"}`. `GET /health` returns bridge status.
-Messages keep the legacy wire format: `"<code>_ent"` (text + Enter), `"enter"`, `"f8"`, `"esc"`, ... Many
-scanner clients can be connected at the same time. Optional shared token: `JUSTSCAN_TOKEN` / `--token`.
 
-## 2. Local offline invoice storage
+## 2. Firebase layout used by phone ↔ PC
 
-- `js/storage.js`: IndexedDB (`justscan_<profile>`) + synchronous `localStorage` mirror (offline boot) with
-  automatic migration of legacy keys (`v_slots`, `v_pro_slots`, `userButtons`, ...).
-- Invoices are always saved locally first; cloud sync (Firebase) goes through a persistent **outbox**
-  (`JSStore.queueRequest` / `flushOutbox`, coalesced per URL, retried on reconnect, 4xx dropped).
-  Sync never overwrites newer local invoices with an older cloud copy.
-- Backup: Settings → **النسخ الاحتياطي المحلي** → export/import JSON (`JSStore.exportBackup/importBackup`).
-  Desktop uses native save/open dialogs; browser uses file download/upload.
+- `/users/<phone>`: account record created by the mobile app (`name`, `password`, `expiryDate`, `isBanned`).
+- `/desktop/<phone>/commands/<key>`: phone posts `{message, ts, id}`; PC processes fresh commands (older than
+  ~2 min or duplicates are deleted without executing) and deletes each handled command.
+- `/desktop/<phone>/status`: PC presence `{online, lastSeen, version, device, channels, lan:{port,urls}}`.
 
-## 3. Multi-transport barcode & remote control (offline-first)
+## 3. Mobile web app transports (`js/transport.js`)
 
-Settings → **النقل والاتصال** (`js/transport.js`):
+Settings → **النقل والاتصال**:
 
-- **LAN**: add one or more `ws://ip:8765` bridges (or auto-discover via mDNS on desktop); auto-reconnect with
-  exponential backoff; messages fan out to all connected bridges.
+- **LAN**: one or more `ws://ip:8765` bridges (manual or auto-discovered); auto-reconnect with backoff; fan-out.
 - **Serial**: Web Serial port picker (USB or paired Bluetooth SPP COM port) writes text + CR — no internet.
-- **Bluetooth BLE**: Web Bluetooth UART (default Nordic UART service `6e400001-…`, TX `6e400002-…`).
-- **Cloud fallback**: legacy `ntfy.sh/voltir_<phone>` only when no local transport is connected and online.
-- Priority: LAN → Serial → Bluetooth → ntfy → local queue (flushed automatically when a transport connects
-  or the device comes back online).
+- **Bluetooth BLE**: Web Bluetooth UART (Nordic UART service `6e400001-…`, TX `6e400002-…`).
+- **Internet (Firebase)**: default cloud channel — posts commands to the PC agent's queue; on the phone,
+  auto-discovery also falls back to the PC presence record to find LAN URLs.
+- **Legacy ntfy**: `ntfy.sh/voltir_<phone>` kept as a last-resort fallback (`channels.ntfy`).
+- Priority: LAN → Serial → Bluetooth BLE → Firebase → ntfy → local queue (flushed as soon as a transport connects
+  or the device is back online; `flushViaNtfy` tries Firebase first, then ntfy).
 
-## 4. Multi-user / session fixes
+## 4. Local offline invoice storage (web/PWA)
 
-- Removed baked-in `users.json` developer account.
-- Removed the 2-device `activeSessions` limit, increment/decrement calls and `beforeunload` hook.
-- Login works offline for accounts previously signed in on that device (salted SHA-256 credential cache; no
-  plaintext password stored). Signup still needs internet once.
-- Data is namespaced per account (`js.<phone>.*`), so multiple users can share one PC without seeing each
-  other's invoices; logout only clears the session, not the account's local invoices.
-- Admin page (`admin.html`) shows no device-limit controls anymore.
+- `js/storage.js`: IndexedDB (`justscan_<profile>`) + synchronous `localStorage` mirror with migration of legacy
+  keys (`v_slots`, `v_pro_slots`, `userButtons`, ...). Invoices save locally first; cloud sync goes through a
+  persistent outbox (`JSStore.queueRequest` / `flushOutbox`, coalesced per URL, retried on reconnect).
+- Backup: Settings → **النسخ الاحتياطي المحلي** → export/import JSON.
+- Multi-user: no baked-in account, no device lock; salted SHA-256 offline credential cache (no plaintext
+  password); data namespaced per account (`js.<phone>.*`); logout clears only the session.
 
-## 5. Updates
+## 5. Updates & release
 
-- In-app: Settings → **التحديثات** (auto-check at startup + manual check).
 - Desktop: `electron-updater` (GitHub Releases `VOLTIR-HEMA/scanner`), downloads in background and installs on
-  restart (button appears when ready). Configured in `package.json > build.publish`.
+  restart (button appears in the tray popup when ready); check runs shortly after startup.
 - Web/Android: checks the latest GitHub release and opens the releases page for manual update.
-- CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag `v4.1.0` publishes the installer + `latest.yml` to GitHub Releases.
-  publishes the installer + `latest.yml` to GitHub Releases.
-
-## Manual steps / notes
-
-- Release flow: bump `version` in `package.json` **and** `APP_VERSION` in `index.html` (+ `VERSION` in
-  `bridge/server.js`), commit, then `git tag v4.1.0 && git push origin v4.1.0`.
+- CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
+  installer + `latest.yml` to GitHub Releases.
+- Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
+  `VERSION` in `bridge/server.js`, commit, then `git tag v4.2.0 && git push origin v4.2.0`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
-- `serialport` is an optional dependency; if it is not installed the bridge falls back to the keyboard sink/log.
-- Keyboard injection sink requires `npm i @nut-tree-fork/nut-js` (not bundled).
-- Desktop app starts its bridge on port `8765` (override with `JUSTSCAN_BRIDGE_PORT`; auto-tries next 9 ports).
+- `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and
+  everything else keeps working. The legacy bridge CLI keyboard sink still needs `@nut-tree-fork/nut-js`; the
+  desktop agent has its own built-in SendInput helper (no extra package).
+- LAN bridge default port `8765` (override with `JUSTSCAN_BRIDGE_PORT`; auto-tries next 9 ports). Firebase root can
+  be overridden with `JUSTSCAN_FIREBASE_ROOT`.

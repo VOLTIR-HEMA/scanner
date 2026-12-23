@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Just Scan Control</title>
+    <link rel="stylesheet" href="desktop.css">
+</head>
+<body>
+<div id="app" class="app" data-view="login">
+    <!-- ================= Sign in (first run / after logout) ================= -->
+    <section id="login-view" class="view">
+        <div class="titlebar">
+            <span class="brand"><span class="brand-icon">🛡️</span><span>Just Scan Control</span></span>
+            <button id="login-close" class="icon-btn" type="button" title="إغلاق" aria-label="إغلاق">✕</button>
+        </div>
+        <div class="login-body">
+            <div class="login-hero">
+                <div class="hero-badge">⚡</div>
+                <h1>ربط الكمبيوتر بحسابك</h1>
+                <p>سجّل الدخول بنفس رقم الموبايل وكلمة المرور التي أنشأتها في تطبيق الموبايل. بعد كده التطبيق يشتغل في الخلفية.</p>
+            </div>
+            <form id="login-form" autocomplete="off" novalidate>
+                <label class="field-label" for="login-phone">رقم الموبايل</label>
+                <input id="login-phone" class="input ltr" type="tel" inputmode="numeric" autocomplete="username" placeholder="01xxxxxxxxx" maxlength="24">
+                <label class="field-label" for="login-pass">كلمة المرور</label>
+                <div class="pass-wrap">
+                    <input id="login-pass" class="input ltr" type="password" autocomplete="current-password" placeholder="••••••••" maxlength="128">
+                    <button id="toggle-pass" class="eye-btn" type="button" title="إظهار / إخفاء كلمة المرور" aria-label="إظهار كلمة المرور">👁</button>
+                </div>
+                <div id="login-error" class="error" role="alert" hidden></div>
+                <button id="login-btn" class="btn primary" type="submit">دخول وربط الكمبيوتر</button>
+            </form>
+            <p class="hint">🔒 أول مرة تحتاج اتصال إنترنت للتأكد من الحساب. بعدها يقدر التطبيق يشتغل في الخلفية ويستقبل الأوامر عبر الإنترنت أو الشبكة المحلية أو البلوتوث.</p>
+        </div>
+    </section>
+
+    <!-- ================= Status popup (tray click) ================= -->
+    <section id="status-view" class="view" hidden>
+        <div class="titlebar">
+            <span class="brand"><span class="brand-icon">🛡️</span><span>Just Scan</span><span id="ver-label" class="ver"></span></span>
+            <span class="title-actions">
+                <button id="refresh-btn" class="icon-btn" type="button" title="إعادة الاتصال" aria-label="إعادة الاتصال">⟳</button>
+                <button id="popup-close" class="icon-btn" type="button" title="إخفاء" aria-label="إخفاء">✕</button>
+            </span>
+        </div>
+
+        <div id="status-hero" class="status-hero offline">
+            <span id="status-dot" class="status-dot"></span>
+            <div class="status-copy">
+                <div id="status-text" class="status-text">غير متصل</div>
+                <div id="status-sub" class="status-sub"></div>
+            </div>
+            <span id="online-label" class="online-label">OFFLINE</span>
+        </div>
+
+        <div class="account-row">
+            <div class="account-main">
+                <div id="acc-name" class="acc-name"></div>
+                <div id="acc-phone" class="acc-phone"></div>
+            </div>
+            <div id="acc-expiry" class="expiry-pill"></div>
+        </div>
+        <div id="expired-warn" class="warn" hidden>⚠️ انتهى اشتراك هذا الحساب — جدّده من تطبيق الموبايل.</div>
+
+        <div class="section-title">طرق التوصيل</div>
+        <div class="channels">
+            <div class="channel" data-ch="internet">
+                <span class="ch-icon blue">🌐</span>
+                <div class="ch-copy">
+                    <div class="ch-name">إنترنت <small>(Firebase)</small></div>
+                    <div id="ch-internet-detail" class="ch-detail"></div>
+                </div>
+                <label class="switch" title="تشغيل / إيقاف">
+                    <input id="ch-internet" type="checkbox" data-channel="internet" aria-label="إنترنت Firebase">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="channel" data-ch="lan">
+                <span class="ch-icon green">🏠</span>
+                <div class="ch-copy">
+                    <div class="ch-name">شبكة محلية <small>(LAN)</small></div>
+                    <div id="ch-lan-detail" class="ch-detail"></div>
+                </div>
+                <label class="switch" title="تشغيل / إيقاف">
+                    <input id="ch-lan" type="checkbox" data-channel="lan" aria-label="الشبكة المحلية">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div id="lan-urls" class="sub-box mono" hidden></div>
+
+            <div class="channel" data-ch="bluetooth">
+                <span class="ch-icon purple">🔵</span>
+                <div class="ch-copy">
+                    <div class="ch-name">بلوتوث <small>(COM / SPP)</small></div>
+                    <div id="ch-bluetooth-detail" class="ch-detail"></div>
+                </div>
+                <label class="switch" title="تشغيل / إيقاف">
+                    <input id="ch-bluetooth" type="checkbox" data-channel="bluetooth" aria-label="بلوتوث">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div id="bt-controls" class="sub-box bt-controls">
+                <select id="bt-port" class="select" aria-label="منفذ البلوتوث"></select>
+                <button id="bt-refresh" class="mini-btn" type="button" title="تحديث المنافذ" aria-label="تحديث المنافذ">🔄</button>
+            </div>
+
+            <div class="channel" data-ch="auto">
+                <span class="ch-icon amber">🔎</span>
+                <div class="ch-copy">
+                    <div class="ch-name">اكتشاف تلقائي</div>
+                    <div id="ch-auto-detail" class="ch-detail"></div>
+                </div>
+                <label class="switch" title="تشغيل / إيقاف">
+                    <input id="ch-auto" type="checkbox" data-channel="auto" aria-label="اكتشاف تلقائي">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div id="auto-peer" class="sub-box" hidden></div>
+        </div>
+
+        <div class="last-cmd">
+            <span class="last-label">آخر أمر</span>
+            <span id="last-cmd" class="last-value">لم يصل أي أمر بعد</span>
+        </div>
+
+        <div class="footer">
+            <button id="update-btn" class="btn update-btn" type="button" hidden></button>
+            <label class="autostart">
+                <input id="autostart" type="checkbox">
+                <span>تشغيل مع بدء تشغيل Windows</span>
+            </label>
+            <button id="logout-btn" class="link-danger" type="button">تسجيل الخروج</button>
+        </div>
+    </section>
+</div>
+<script src="desktop.js"></script>
+</body>
+</html>

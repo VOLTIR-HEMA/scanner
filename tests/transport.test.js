@@ -82,6 +82,7 @@ test('LAN is offline-first: queues while disconnected, flushes on connect, and f
         WebSocket: FakeWS, store, getPhone: () => '01000000001', autoReconnect: false,
         fetch: async (url, init) => { fetchCalls.push({ url, init }); return { ok: true, status: 200 }; }
     });
+    m.setChannel('firebase', false);
     m.setChannel('ntfy', false);
     m.addBridge('192.168.1.10:8765', 'PC-1');
     assert.equal(m.getBridges()[0].url, 'ws://192.168.1.10:8765');
@@ -124,6 +125,7 @@ test('ntfy cloud relay is only a fallback when no local transport is connected',
             return { ok: true, status: 200 };
         }
     });
+    m.setChannel('firebase', false); // exercise the legacy ntfy relay on its own
     const r = m.send('333_ent');
     assert.equal(r.ntfy, true);
     await new Promise(res => setTimeout(res, 0));
@@ -147,6 +149,73 @@ test('ntfy cloud relay is only a fallback when no local transport is connected',
     const flushed = await m.flushViaNtfy();
     assert.equal(flushed, 1);
     assert.equal(m.getPending().length, 0);
+    m.destroy();
+});
+
+test('Firebase is the preferred cloud channel for the desktop agent, with ntfy fallback and presence discovery', async () => {
+    FakeWS.instances = [];
+    const calls = [];
+    let failFirebase = false;
+    let failNtfy = false;
+    const FB = 'https://just-scan-19ce1-default-rtdb.firebaseio.com/desktop/01000000002/commands.json';
+    const fetchImpl = async (url, init) => {
+        calls.push({ url, init });
+        if (url === FB) { if (failFirebase) throw new Error('offline'); return { ok: true, status: 200 }; }
+        if (url.startsWith('https://ntfy.sh/')) { if (failNtfy) throw new Error('offline'); return { ok: true, status: 200 }; }
+        if (url.endsWith('/desktop/01000000002/status.json')) {
+            return { ok: true, status: 200, json: async () => ({ online: true, device: 'PC-Office', lan: { urls: ['ws://192.168.1.20:8765'] } }) };
+        }
+        return { ok: true, status: 200 };
+    };
+    const m = createManager({ WebSocket: FakeWS, store: fakeStore(), getPhone: () => '01000000002', autoReconnect: false, fetch: fetchImpl });
+
+    // Default: no local link -> Firebase command queue (POST /desktop/<phone>/commands.json)
+    const r = m.send('777_ent');
+    assert.equal(r.firebase, true);
+    assert.equal(r.queued, false);
+    await new Promise(res => setTimeout(res, 0));
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, FB);
+    assert.equal(calls[0].init.method, 'POST');
+    const body = JSON.parse(calls[0].init.body);
+    assert.equal(body.message, '777_ent');
+    assert.ok(body.ts > 0 && body.id);
+    assert.equal(m.status().firebase, true);
+    assert.equal(m.status().connected, true);
+
+    // Firebase failure falls back to ntfy in the same send
+    calls.length = 0;
+    failFirebase = true;
+    m.send('888_ent');
+    await new Promise(res => setTimeout(res, 0));
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, FB);
+    assert.equal(calls[1].url, 'https://ntfy.sh/voltir_01000000002');
+    assert.equal(calls[1].init.body, '888_ent');
+
+    // Both clouds failing re-queues once; flushViaCloud tries Firebase first again
+    calls.length = 0;
+    failNtfy = true;
+    m.send('999_ent');
+    await new Promise(res => setTimeout(res, 5));
+    assert.equal(m.getPending().length, 1);
+    failFirebase = false;
+    failNtfy = false;
+    calls.length = 0;
+    const flushed = await m.flushViaNtfy();
+    assert.equal(flushed, 1);
+    assert.equal(calls[0].url, FB);
+    assert.equal(JSON.parse(calls[0].init.body).message, '999_ent');
+    assert.equal(m.getPending().length, 0);
+
+    // Auto-discovery on the phone falls back to the PC presence record in Firebase
+    calls.length = 0;
+    const found = await m.discover(100);
+    assert.equal(found.length, 1);
+    assert.equal(found[0].name, 'Just Scan — PC-Office');
+    assert.deepEqual(found[0].urls, ['ws://192.168.1.20:8765']);
+    assert.equal(found[0].source, 'firebase');
+    assert.equal(calls[0].url, 'https://just-scan-19ce1-default-rtdb.firebaseio.com/desktop/01000000002/status.json');
     m.destroy();
 });
 

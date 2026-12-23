@@ -576,7 +576,7 @@
 </div>
     <script>
         /* ===== Just Scan offline-first runtime ===== */
-        const APP_VERSION = '4.1.0';
+        const APP_VERSION = '4.2.0';
         const JSStore = JSStorage.create({
             storage: (function () { try { return window.localStorage; } catch (e) { return null; } })(),
             indexedDB: window.indexedDB || null
@@ -1594,11 +1594,12 @@ function renderTransportSettings() {
             <button type="button" onclick="connectSerialFromUI()" style="flex:1; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:8px; cursor:pointer; font-size:0.8rem;">🔌 توصيل Serial</button>
             <button type="button" onclick="connectBluetoothFromUI()" style="flex:1; background:#6c5ce7; color:#fff; border:none; border-radius:8px; padding:8px; cursor:pointer; font-size:0.8rem;">📶 توصيل Bluetooth</button>
         </div>
-        <h4 style="margin:0 0 8px;">قنوات الإرسال (الأولوية: LAN ثم Serial ثم Bluetooth ثم السحابة)</h4>
+        <h4 style="margin:0 0 8px;">قنوات الإرسال (الأولوية: LAN ثم Serial ثم Bluetooth ثم إنترنت/Firebase ثم ntfy)</h4>
         <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.lan ? 'checked' : ''} onchange="Transport.setChannel('lan', this.checked)"> الشبكة المحلية (LAN) — بدون إنترنت</label>
         <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.serial ? 'checked' : ''} onchange="Transport.setChannel('serial', this.checked)"> Serial / USB / Bluetooth SPP — بدون إنترنت</label>
         <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.bluetooth ? 'checked' : ''} onchange="Transport.setChannel('bluetooth', this.checked)"> Bluetooth BLE — بدون إنترنت</label>
-        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.ntfy ? 'checked' : ''} onchange="Transport.setChannel('ntfy', this.checked)"> السحابة الاحتياطية (ntfy — تحتاج إنترنت)</label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.firebase ? 'checked' : ''} onchange="Transport.setChannel('firebase', this.checked)"> الإنترنت — تطبيق الكمبيوتر (Firebase) — يحتاج إنترنت</label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.ntfy ? 'checked' : ''} onchange="Transport.setChannel('ntfy', this.checked)"> السحابة الاحتياطية القديمة (ntfy — تحتاج إنترنت)</label>
     `;
 }
 
