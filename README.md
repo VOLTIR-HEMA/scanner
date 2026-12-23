@@ -72,7 +72,7 @@ Settings → **النقل والاتصال** (`js/transport.js`):
 - Desktop: `electron-updater` (GitHub Releases `VOLTIR-HEMA/scanner`), downloads in background and installs on
   restart (button appears when ready). Configured in `package.json > build.publish`.
 - Web/Android: checks the latest GitHub release and opens the releases page for manual update.
-- CI: `ci/build-desktop.yml` runs tests and builds the installer (copy it to `.github/workflows/build-desktop.yml` — pushing workflow files requires a token with the `workflow` scope); pushing a tag `v4.1.0`
+- CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag `v4.1.0` publishes the installer + `latest.yml` to GitHub Releases.
   publishes the installer + `latest.yml` to GitHub Releases.
 
 ## Manual steps / notes
