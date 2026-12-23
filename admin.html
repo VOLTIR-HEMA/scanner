@@ -174,14 +174,11 @@
         if(!modal || !content) return;
         
         const isBanned = user.isBanned === true || user.isBanned === "true";
-        // قراءة عدد الأجهزة المفتوحة حالياً (لو مش موجودة بنعتبرها 0)
-        const activeSessions = user.activeSessions || 0;
         
         content.innerHTML = `
             <h3>🪪 بطاقة: ${user.name}</h3>
-            <div style="background: #0f172a; padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #334155; text-align: center;">
-                📱 الأجهزة المتصلة حالياً: <b style="color: var(--primary); font-size: 1.2em;">${activeSessions} / 2</b>
-                <button class="btn" style="background: #64748b; padding: 3px 8px; font-size: 0.85em; margin-right: 10px;" onclick="resetDevices(this, '${user.phone}')">🔄 تصفير الأجهزة</button>
+            <div style="background: #0f172a; padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #334155; text-align: center; font-size: 0.9em;">
+                ✅ تسجيل الدخول متاح من أي جهاز (لا يوجد قفل أجهزة) — بيانات كل مستخدم محفوظة محلياً بشكل معزول.
             </div>
             <label>الاسم:</label> <input type="text" id="m-name" value="${user.name}">
             <label>النشاط:</label> <input type="text" id="m-act" value="${user.activity || ''}">
@@ -294,13 +291,6 @@
         }
     }
 
-    // 🔄 دالة تصفير الأجهزة النشطة (activeSessions) لليوزر
-    async function resetDevices(btn, phone) {
-        if(confirm("هل تريد تصفير الأجهزة النشطة لهذا الحساب؟ سيتمكن من تسجيل الدخول من جديد.")) {
-            await updateSingleUser(phone, { activeSessions: 0 }, btn);
-        }
-    }
-
     // ➕ فتح كارت منبثق لإنشاء مستخدم جديد تماماً
     function openAddUserModal() {
         const modal = document.getElementById('userModal');
@@ -356,8 +346,7 @@
             activity: activity,
             password: password,
             expiryDate: expiryDate,
-            isBanned: false,
-            activeSessions: 0 // بيبدأ بـ 0 أجهزة مفتوحة
+            isBanned: false
         };
 
         try {

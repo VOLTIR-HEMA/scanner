@@ -1,0 +1,82 @@
+{
+  "name": "just-scan",
+  "productName": "Just Scan",
+  "version": "4.1.0",
+  "description": "Just Scan Pro - offline-first barcode scanner, local invoice storage and LAN/Serial/Bluetooth bridge",
+  "main": "main.js",
+  "author": "VoltiR",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "bridge": "node bridge/server.js",
+    "discover": "node bridge/discover.js",
+    "test": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js",
+    "check": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js",
+    "pack": "electron-builder --win --dir",
+    "dist": "electron-builder --win"
+  },
+  "dependencies": {
+    "bonjour-service": "^1.3.0",
+    "electron-updater": "^6.3.9",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "serialport": "^12.1.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.voltir.justscan",
+    "productName": "Just Scan",
+    "copyright": "Copyright © 2026 VoltiR",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "index.html",
+      "admin.html",
+      "beep.mp3",
+      "vendor/**/*",
+      "js/**/*",
+      "main.js",
+      "preload.js",
+      "bridge/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Just-Scan-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Just Scan",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "VOLTIR-HEMA",
+        "repo": "scanner",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Just Scan Pro - Total Edition</title>
-    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="vendor/html5-qrcode.min.js"></script>
     <style>
         :root {
             --primary: #3d60cc;
@@ -386,7 +386,10 @@
     color: var(--primary);
 }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="vendor/sweetalert2.all.min.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/transport.js"></script>
+    <script src="js/updater.js"></script>
 </head>
 <body>
 
@@ -405,7 +408,7 @@
 
     <div id="welcome-screen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center;">
         <h1 style="color: var(--primary); font-size: 3rem; margin-bottom: 0;">Just Scan</h1>
-        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.0</p>
+        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v4.1.0 — Offline Edition</p>
         <button onclick="document.getElementById('welcome-screen').style.display='none'; openSettings();" style="background: var(--primary); color: white; border: none; padding: 18px 50px; border-radius: 15px; font-weight: bold; font-size: 1.1rem; cursor: pointer;">بدء تسجيل الدخول 🚀</button>
     <div class="support-buttons-container" style="margin-top: 40px;">
     <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing">🌐 موقعنا الرسمي</a>
@@ -518,6 +521,32 @@
             <button type="button" onclick="addNewButtonRow()" style="width: 100%; padding: 8px; background: none; border: 1px dashed var(--text-dim); color: var(--text-dim); border-radius: 8px; margin-bottom: 10px;">+ إضافة زر جديد</button>
         </div>
 
+        <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('transport-tab-content')">
+            🔌 النقل والاتصال (LAN / Serial / Bluetooth) <span class="arrow">▼</span>
+        </button>
+        <div id="transport-tab-content" class="settings-tab-content"></div>
+
+        <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('backup-tab-content')">
+            💾 النسخ الاحتياطي المحلي <span class="arrow">▼</span>
+        </button>
+        <div id="backup-tab-content" class="settings-tab-content">
+            <p style="color: var(--text-dim); font-size: 0.85rem; margin-top: 0;">الفواتير محفوظة محلياً على هذا الجهاز (IndexedDB + localStorage) وتعمل بدون إنترنت.</p>
+            <button type="button" onclick="exportBackupFromUI()" style="width:100%; padding:12px; background: var(--success); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">📤 تصدير نسخة احتياطية (JSON)</button>
+            <button type="button" onclick="importBackupFromUI()" style="width:100%; padding:12px; background: var(--primary); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">📥 استيراد نسخة احتياطية</button>
+            <input type="file" id="backup-file-input" accept="application/json,.json" style="display:none" onchange="importBackupFromFile(this)">
+            <div id="backup-status" style="color: var(--text-dim); font-size: 0.85rem;"></div>
+        </div>
+
+        <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('update-tab-content')">
+            🔄 التحديثات (v<span id="app-version-label">4.1.0</span>) <span class="arrow">▼</span>
+        </button>
+        <div id="update-tab-content" class="settings-tab-content">
+            <div id="update-status" style="color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px;">اضغط للتحقق من وجود تحديث جديد.</div>
+            <button type="button" onclick="checkUpdatesFromUI()" style="width:100%; padding:12px; background: var(--primary); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">🔄 التحقق من التحديثات</button>
+            <button type="button" id="install-update-btn" onclick="installUpdateFromUI()" style="display:none; width:100%; padding:12px; background: var(--success); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">⬇️ تثبيت التحديث وإعادة التشغيل</button>
+            <button type="button" onclick="openLatestRelease()" style="width:100%; padding:10px; background:none; border:1px solid var(--border); color:var(--text-dim); border-radius:10px; cursor:pointer;">🌐 صفحة الإصدارات على GitHub</button>
+        </div>
+
         <div style="margin-top: 20px;">
             <button type="button" onclick="saveAllAndClose()" class="save-btn" style="width: 100%;">حفظ جميع التغييرات</button>
             
@@ -546,7 +575,15 @@
     <div id="manual-send-modal" class="modal-body"></div>
 </div>
     <script>
-        
+        /* ===== Just Scan offline-first runtime ===== */
+        const APP_VERSION = '4.1.0';
+        const JSStore = JSStorage.create({
+            storage: (function () { try { return window.localStorage; } catch (e) { return null; } })(),
+            indexedDB: window.indexedDB || null
+        });
+        JSStore.setProfile(JSStore.currentPhone() || 'local');
+        const Transport = JSTransport.create({ store: JSStore, getPhone: () => (JSStore.getSession().phone || null) });
+
         function toggleSettingsTab(tabId) {
     const content = document.getElementById(tabId);
     const btn = content.previousElementSibling;
@@ -656,32 +693,31 @@ let currentProIndex = 0;
 let currentProItemIndex = 0; 
 
 // استعادة المصفوفات من التخزين المحلي
-let slots = JSON.parse(localStorage.getItem('v_slots')) || Array(10).fill().map(() => []);
-let slotNames = JSON.parse(localStorage.getItem('v_slot_names')) || Array(10).fill().map((_, i) => `فاتورة ${i + 1}`);
-let proSlots = JSON.parse(localStorage.getItem('v_pro_slots')) || Array(5).fill().map(() => []);
-let proSlotNames = JSON.parse(localStorage.getItem('v_pro_slot_names')) || Array(5).fill().map((_, i) => `مشتريات ${i + 1}`);
-        // دالة تحديث السحابة (Firebase)
+let slots = JSON.parse(JSStore.getItem('v_slots')) || Array(10).fill().map(() => []);
+let slotNames = JSON.parse(JSStore.getItem('v_slot_names')) || Array(10).fill().map((_, i) => `فاتورة ${i + 1}`);
+let proSlots = JSON.parse(JSStore.getItem('v_pro_slots')) || Array(5).fill().map(() => []);
+let proSlotNames = JSON.parse(JSStore.getItem('v_pro_slot_names')) || Array(5).fill().map((_, i) => `مشتريات ${i + 1}`);
+        // دالة تحديث السحابة (Firebase) — تحفظ محلياً أولاً ثم تدفع للسحابة عبر طابور offline
         async function pushToCloud() {
-            const phone = localStorage.getItem('v_phone');
+            const phone = JSStore.getItem('v_phone');
             if (!phone) return;
-            try {
-                const dataToSave = {
-                    customButtons: configButtons,
-                    savedBills: slots,
-                    slotNames: slotNames,
-                    lastUpdate: new Date().getTime()
-                };
-                // تم توحيد اسم المتغير لـ DB_URL
-                await fetch(`${DB_URL}/${phone}.json`, {
-                    method: 'PATCH',
-                    body: JSON.stringify(dataToSave)
-                });
-                console.log("Cloud synced successfully via Firebase");
-            } catch (e) { console.error("Cloud Sync Error", e); }
+            const dataToSave = {
+                customButtons: configButtons,
+                savedBills: slots,
+                slotNames: slotNames,
+                proBills: proSlots,
+                proSlotNames: proSlotNames,
+                lastUpdate: new Date().getTime()
+            };
+            JSStore.setItem('lastUpdate', String(dataToSave.lastUpdate));
+            JSStore.queueRequest({ url: `${DB_URL}/${phone}.json`, method: 'PATCH', body: JSON.stringify(dataToSave) });
+            if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+                await JSStore.flushOutbox();
+            }
         }
 
         // استعادة البيانات من التخزين
-        let configButtons = JSON.parse(localStorage.getItem('userButtons')) || [
+        let configButtons = JSON.parse(JSStore.getItem('userButtons')) || [
             { name: "جديد", cmd: "f8", useEnter: true, color: "#3d60cc" },
             { name: "حفظ", cmd: "f9", useEnter: true, color: "#3d60cc" },
             { name: "بحث", cmd: "f10", useEnter: false, color: "#166534" },
@@ -694,48 +730,67 @@ let proSlotNames = JSON.parse(localStorage.getItem('v_pro_slot_names')) || Array
             return expiryDate.getTime() > Date.now();
         }
 
-        // دالة السحب من Firebase
+        // دالة السحب من Firebase (تعمل كمان أوفلاين: البيانات المحلية هي الأساس)
         async function syncData(manual = false) {
-            const phone = localStorage.getItem('v_phone');
+            const phone = JSStore.getItem('v_phone');
             if (!phone) return;
             try {
-                // تم توحيد اسم المتغير لـ DB_URL
                 const res = await fetch(`${DB_URL}/${phone}.json?t=${Date.now()}`);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
                 const user = await res.json();
                 if (user) {
-                    localStorage.setItem('v_expiry', user.expiryDate);
-                    localStorage.setItem('v_name', user.name);
-                    if (user.customButtons) {
+                    const cloudUpdate = Number(user.lastUpdate || 0);
+                    const localUpdate = Number(JSStore.getItem('lastUpdate') || 0);
+                    const cloudIsNewer = cloudUpdate > localUpdate;
+                    JSStore.setItem('v_expiry', user.expiryDate);
+                    JSStore.setItem('v_name', user.name);
+                    if (user.customButtons && (!localUpdate || cloudIsNewer)) {
                         configButtons = user.customButtons;
-                        localStorage.setItem('userButtons', JSON.stringify(configButtons));
+                        JSStore.setItem('userButtons', JSON.stringify(configButtons));
                         renderMainButtons();
                     }
-                   // التأكد من أن الفواتير القادمة من السحابة تحتوي على بيانات فعلاً
-if (user.savedBills && Array.isArray(user.savedBills) && user.savedBills.some(bill => bill.length > 0)) {
-    slots = user.savedBills;
-    localStorage.setItem('v_slots', JSON.stringify(slots));
-} else {
-    // إذا كانت السحابة فارغة، نحتفظ بالفواتير الموجودة حالياً في الجهاز
-    console.log("السحابة لا تحتوي على فواتير، تم الاحتفاظ بالبيانات المحلية.");
-}
-                    if (user.slotNames) {
-                        slotNames = user.slotNames;
-                        localStorage.setItem('v_slot_names', JSON.stringify(slotNames));
+                    if (cloudIsNewer && Array.isArray(user.savedBills) && user.savedBills.some(bill => Array.isArray(bill) && bill.length > 0)) {
+                        slots = user.savedBills;
+                        JSStore.setItem('v_slots', JSON.stringify(slots));
+                        if (user.slotNames) {
+                            slotNames = user.slotNames;
+                            JSStore.setItem('v_slot_names', JSON.stringify(slotNames));
+                        }
+                        renderSlots();
+                    } else {
+                        // السحابة أقدم أو فارغة: نحتفظ بالفواتير المحلية ونرفعها لاحقاً
+                        console.log("تم الاحتفاظ بالفواتير المحلية (offline-first).");
                     }
+                    if (cloudIsNewer && Array.isArray(user.proBills) && user.proBills.some(bill => Array.isArray(bill) && bill.length > 0)) {
+                        proSlots = user.proBills;
+                        JSStore.setItem('v_pro_slots', JSON.stringify(proSlots));
+                        if (user.proSlotNames) {
+                            proSlotNames = user.proSlotNames;
+                            JSStore.setItem('v_pro_slot_names', JSON.stringify(proSlotNames));
+                        }
+                        renderProSlots();
+                    }
+                    if (localUpdate > cloudUpdate) pushToCloud();
                     if (!isSubscribed(user.expiryDate)) showLockScreen(user.name, phone);
                     else document.getElementById('lock-screen').style.display = 'none';
                     renderAuthStatus();
                     if (manual) {
-    Swal.fire({
-        title: 'Just Scan',
-        text: 'تم تحديث البيانات من السحابة ✅',
-        icon: 'success',
-        confirmButtonText: 'موافق',
-        confirmButtonColor: '#28a745'
-    });
-}
+                        Swal.fire({
+                            title: 'Just Scan',
+                            text: 'تم تحديث البيانات من السحابة ✅',
+                            icon: 'success',
+                            confirmButtonText: 'موافق',
+                            confirmButtonColor: '#28a745'
+                        });
+                    }
                 }
-            } catch (err) { console.error("Sync failed", err); }
+            } catch (err) {
+                console.error("Sync failed (offline mode keeps local data)", err);
+                if (manual && typeof Swal !== 'undefined') {
+                    Swal.fire({ title: 'وضع عدم الاتصال', text: 'تعذر الاتصال بالسحابة. بياناتك وفواتيرك المحلية آمنة وسيتم رفعها عند عودة الاتصال.', icon: 'info', confirmButtonText: 'موافق' });
+                }
+            }
+            if (typeof navigator === 'undefined' || navigator.onLine !== false) JSStore.flushOutbox();
         }
 
         function showLockScreen(name, phone) {
@@ -746,11 +801,11 @@ if (user.savedBills && Array.isArray(user.savedBills) && user.savedBills.some(bi
         }
 
         function masterSend(message) {
-            const phone = localStorage.getItem('v_phone');
-            const expiry = localStorage.getItem('v_expiry');
+            const phone = JSStore.getItem('v_phone');
+            const expiry = JSStore.getItem('v_expiry');
             if (!phone) { openSettings(); return; }
-            if (!isSubscribed(expiry)) { showLockScreen(localStorage.getItem('v_name'), phone); return; }
-            fetch(`https://ntfy.sh/voltir_${phone}`, { method: 'POST', body: message }).catch(e => console.log("Network error"));
+            if (!isSubscribed(expiry)) { showLockScreen(JSStore.getItem('v_name'), phone); return; }
+            if (typeof Transport !== 'undefined') Transport.send(message);
         }
 
         function onScanSuccess(text) {
@@ -761,7 +816,7 @@ if (user.savedBills && Array.isArray(user.savedBills) && user.savedBills.some(bi
 if (activeSlotIndex !== null) {
     if (slots[activeSlotIndex].length >= 30) return alert("⚠️ الفاتورة ممتلئة!");
     slots[activeSlotIndex].push(text);
-    localStorage.setItem('v_slots', JSON.stringify(slots));
+    JSStore.setItem('v_slots', JSON.stringify(slots));
     renderSlots();
     pushToCloud();
     document.getElementById('result-text').innerText = `✅ تم الحفظ في ${slotNames[activeSlotIndex]}`;
@@ -771,9 +826,10 @@ else if (typeof activeProSlotIndex !== 'undefined' && activeProSlotIndex !== nul
     // إضافة الكود لمصفوفة المشتريات
     proSlots[activeProSlotIndex].push(text);
     // حفظ التعديل في الذاكرة
-    localStorage.setItem('v_pro_slots', JSON.stringify(proSlots));
+    JSStore.setItem('v_pro_slots', JSON.stringify(proSlots));
     // تحديث واجهة المشتريات (العداد 0/100)
     renderProSlots();
+    pushToCloud();
     document.getElementById('result-text').innerText = `📦 تم الإضافة للمشتريات ${activeProSlotIndex + 1}`;
 }
 // 3. إذا لم تكن أي فاتورة نشطة، يتم الإرسال المباشر للكمبيوتر
@@ -802,9 +858,9 @@ else {
         }
 
         function renderAuthStatus() {
-            const phone = localStorage.getItem('v_phone');
-            const name = localStorage.getItem('v_name');
-            const expiry = localStorage.getItem('v_expiry');
+            const phone = JSStore.getItem('v_phone');
+            const name = JSStore.getItem('v_name');
+            const expiry = JSStore.getItem('v_expiry');
             const box = document.getElementById('auth-info');
             
             if (phone) {
@@ -842,40 +898,39 @@ else {
     const phone = document.getElementById('login-phone').value.trim();
     const pass = document.getElementById('login-pass').value.trim();
     if (!phone || !pass) return alert("اكمل البيانات");
-    
+
+    let user = null;
+    let reachable = false;
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
     try {
-        const res = await fetch(`${DB_URL}/${phone}.json`);
-        const user = await res.json();
-        
-        if (user && user.password === pass) {
-            // 🛡️ أولاً: التأكد من حالة الحظر (التعطيل)
-            if (user.isBanned === true || user.isBanned === "true") {
-                return alert("🚫 هذا الحساب معطل مؤقتاً، يرجى مراجعة الإدارة.");
-            }
+        const res = await fetch(`${DB_URL}/${phone}.json`, ctrl ? { signal: ctrl.signal } : undefined);
+        if (res.ok) { user = await res.json(); reachable = true; }
+        else if (res.status && res.status < 500) { reachable = true; }
+    } catch (e) { reachable = false; }
+    finally { if (timer) clearTimeout(timer); }
 
-            // 📱 ثانياً: فحص عدد الأجهزة المفتوحة حالياً
-            const currentSessions = user.activeSessions || 0;
-            if (currentSessions >= 2) {
-                return alert("❌ عفواً! هذا الحساب مفتوح على جهازين بالفعل. يرجى تسجيل الخروج من أحدهما أولاً.");
-            }
-
-            // تفعيل الـ Session الجديد وزيادة العداد في السيرفر فوراً
-            await fetch(`${DB_URL}/${phone}/activeSessions.json`, {
-                method: 'PUT',
-                body: JSON.stringify(currentSessions + 1)
-            });
-
-            // حفظ البيانات محلياً والدخول
-            localStorage.setItem('v_phone', phone);
-            localStorage.setItem('v_expiry', user.expiryDate);
-            localStorage.setItem('v_name', user.name);
-            location.reload();
-        } else { 
-            alert("بيانات غلط!"); 
-        }
-    } catch (e) { 
-        alert("خطأ في الاتصال بالسيرفر"); 
+    if (user) {
+        if (user.password !== pass) return alert("بيانات غلط!");
+    } else if (!reachable) {
+        // أوفلاين: التحقق من بيانات الاعتماد المخزنة محلياً (مُجزّأة) لنفس الجهاز
+        const cached = await JSStore.verifyOffline(phone, pass);
+        if (!cached) return alert("لا يوجد اتصال، وهذا الحساب لم يسجل دخول على هذا الجهاز من قبل. سجّل الدخول مرة واحدة وأنت متصل.");
+        user = cached;
+    } else {
+        return alert("بيانات غلط!");
     }
+
+    // 🛡️ التأكد من حالة الحظر (التعطيل)
+    if (user.isBanned === true || user.isBanned === "true") {
+        return alert("🚫 هذا الحساب معطل مؤقتاً، يرجى مراجعة الإدارة.");
+    }
+
+    // لا يوجد قفل أجهزة/جلسات: لكل مستخدم ملف محلي معزول ويمكنه تسجيل الدخول من أي جهاز
+    await JSStore.cacheCredential(phone, pass, user);
+    JSStore.setProfile(phone);
+    JSStore.setSession({ phone: phone, name: user.name || '', expiry: String(user.expiryDate || user.expiry || '') });
+    location.reload();
 }
 
         // دالة إنشاء الحساب الجديدة
@@ -907,30 +962,17 @@ else {
                 });
 
                 alert("أهلاً بك! تم إنشاء حسابك بنجاح ومعاك اسبوع تجربة.");
-                localStorage.setItem('v_phone', phone);
-                localStorage.setItem('v_expiry', newUser.expiryDate);
-                localStorage.setItem('v_name', newUser.name);
+                await JSStore.cacheCredential(phone, pass, newUser);
+                JSStore.setItem('v_phone', phone);
+                JSStore.setItem('v_expiry', newUser.expiryDate);
+                JSStore.setItem('v_name', newUser.name);
                 location.reload();
-            } catch (e) { alert("حدث خطأ أثناء التسجيل"); }
+            } catch (e) { alert("تعذر إنشاء الحساب: التسجيل يحتاج اتصال إنترنت. الحسابات التي سجلت دخولها سابقاً تعمل أوفلاين."); }
         }
 
          async function logout() {
     if (confirm("خروج؟")) {
-        const phone = localStorage.getItem('v_phone');
-        if (phone) {
-            try {
-                // جلب العداد الحالي ونقص منه 1 بأمان
-                const res = await fetch(`${DB_URL}/${phone}/activeSessions.json`);
-                const currentSessions = await res.json() || 0;
-                const newSessions = currentSessions > 0 ? currentSessions - 1 : 0;
-                
-                await fetch(`${DB_URL}/${phone}/activeSessions.json`, {
-                    method: 'PUT',
-                    body: JSON.stringify(newSessions)
-                });
-            } catch (e) { console.log("خطأ أثناء تحديث الجلسات"); }
-        }
-        localStorage.clear();
+        JSStore.clearSession();
         location.reload();
     }
 }
@@ -1073,7 +1115,7 @@ function setActiveSlot(i) {
 function clearSlot(i) { 
     if(confirm("تفريغ الفاتورة؟")) { 
         slots[i] = []; 
-        localStorage.setItem('v_slots', JSON.stringify(slots)); 
+        JSStore.setItem('v_slots', JSON.stringify(slots)); 
         renderSlots(); 
         pushToCloud(); 
     } 
@@ -1097,7 +1139,7 @@ function renameSlot(i) {
             
             // نفس كود الحفظ القديم بتاعك بالظبط 👇
             slotNames[i] = n;
-            localStorage.setItem('v_slot_names', JSON.stringify(slotNames));
+            JSStore.setItem('v_slot_names', JSON.stringify(slotNames));
             renderSlots();
             pushToCloud();
             
@@ -1127,7 +1169,7 @@ async function sendFullSlot(i) {
     }
 }
 
-        function openSettings() { document.getElementById('settings-modal').style.display='block'; renderButtonsConfig(); renderAuthStatus(); }
+        function openSettings() { document.getElementById('settings-modal').style.display='block'; renderButtonsConfig(); renderAuthStatus(); if (typeof renderTransportSettings === 'function') renderTransportSettings(); if (typeof refreshAppVersion === 'function') refreshAppVersion(); }
         function closeSettings() { document.getElementById('settings-modal').style.display='none'; }
         
         function renderButtonsConfig() {
@@ -1142,7 +1184,7 @@ async function sendFullSlot(i) {
         }
         
         function addNewButtonRow() { configButtons.push({name:"جديد", cmd:"f1", color:"#3d60cc"}); renderButtonsConfig(); }
-        function saveAllAndClose() { localStorage.setItem('userButtons', JSON.stringify(configButtons)); renderMainButtons(); pushToCloud(); closeSettings(); }
+        function saveAllAndClose() { JSStore.setItem('userButtons', JSON.stringify(configButtons)); renderMainButtons(); pushToCloud(); closeSettings(); }
 
         function openKeyboard() { document.getElementById('keyboard-modal').style.display='block'; setTimeout(()=>document.getElementById('manual-data').focus(), 300); }
         function closeKeyboard() { document.getElementById('keyboard-modal').style.display='none'; }
@@ -1157,15 +1199,29 @@ async function sendFullSlot(i) {
             } catch(e) { alert("الفلاش غير متاح"); }
         }
 
-        window.onload = () => {
-            const phone = localStorage.getItem('v_phone');
+        window.onload = async () => {
+            try { await JSStore.init(); } catch (e) { console.warn('Local storage init failed', e); }
+            reloadStateFromStorage();
+            const phone = JSStore.getItem('v_phone');
+            renderMainButtons();
+            renderSlots();
+            renderProSlots();
+            Transport.init({ store: JSStore, getPhone: () => (JSStore.getItem('v_phone') || null) });
+            Transport.onStatus(updateConnectionBadge);
+            updateConnectionBadge(Transport.status());
+            const session = JSStore.getSession();
             if (!phone) {
                 document.getElementById('welcome-screen').style.display = 'flex';
+                document.getElementById('lock-screen').style.display = 'none';
+                renderAuthStatus();
             } else {
+                document.getElementById('welcome-screen').style.display = 'none';
+                if (session.expiry && !isSubscribed(session.expiry)) showLockScreen(session.name, phone);
                 syncData();
-                startSmartScanner("environment"); 
+                startSmartScanner("environment");
             }
-            renderMainButtons();
+            refreshAppVersion();
+            setTimeout(() => autoCheckUpdates(), 2500);
         };
 
         async function startSmartScanner(mode) {
@@ -1207,7 +1263,7 @@ async function sendAndMoveToNext() {
     }
     
     // 5. حفظ التعديلات في ذاكرة المتصفح (localStorage) بشكل دائم
-    localStorage.setItem('v_pro_slots', JSON.stringify(proSlots));
+    JSStore.setItem('v_pro_slots', JSON.stringify(proSlots));
     
     // 6. الانتقال للمؤشر التالي (الكود الذي يليه)
     currentProIndex++;
@@ -1337,7 +1393,7 @@ window.openManualSendControls = function(index) {
 function clearProSlot(index) {
     if (confirm("⚠️ هل تريد مسح أصناف فاتورة مشتريات " + (index + 1) + "؟")) {
         proSlots[index] = [];
-        localStorage.setItem('v_pro_slots', JSON.stringify(proSlots));
+        JSStore.setItem('v_pro_slots', JSON.stringify(proSlots));
         renderProSlots();
     }
 }
@@ -1359,7 +1415,7 @@ function setActiveProSlot(index) {
 function clearSlot(i) { 
     if(confirm("تفريغ الفاتورة؟")) { 
         slots[i] = [];
-        localStorage.setItem('v_slots', JSON.stringify(slots)); 
+        JSStore.setItem('v_slots', JSON.stringify(slots)); 
         renderSlots(); 
         pushToCloud(); 
     } 
@@ -1448,52 +1504,256 @@ function openEditProfileDialog() {
             Swal.fire({ title: '⏳ جاري الحفظ...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
 
             try {
-                // إرسال طلب PATCH مباشر للفايربيز مثل صفحة الأدمن تماماً
-                const res = await fetch(`https://just-scan-19ce1-default-rtdb.firebaseio.com/users/${userPhone}.json`, {
-                    method: 'PATCH',
-                    body: JSON.stringify(updatedData)
-                });
-
-                if (res.ok) {
-                    Swal.fire({
-                        title: '✅ تم التحديث بنجاح',
-                        text: 'تم حفظ التعديلات وسيتم إعادة تحميل الصفحة لتطبيق التغييرات.',
-                        icon: 'success',
-                        confirmButtonColor: '#22c55e'
-                    }).then(() => {
-                        location.reload(); // عمل ريفريش لتحديث البيانات على الشاشة فوراً
-                    });
-                } else {
-                    Swal.fire('❌ فشل الحفظ', 'حدث خطأ أثناء الاتصال بالسيرفر.', 'error');
+                // حفظ محلي فوري + مزامنة عند توفر الإنترنت (outbox)
+                JSStore.queueRequest({ url: `${DB_URL}/${userPhone}.json`, method: 'PATCH', body: JSON.stringify(updatedData) });
+                let synced = false;
+                if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+                    const r = await JSStore.flushOutbox();
+                    synced = r.pending === 0;
                 }
+                const cached = JSStore.getCachedCredential(userPhone);
+                if (cached) {
+                    if (updatedData.name) cached.name = updatedData.name;
+                    if (updatedData.activity) cached.activity = updatedData.activity;
+                    if (updatedData.password) await JSStore.cacheCredential(userPhone, updatedData.password, { name: cached.name, activity: cached.activity, expiryDate: cached.expiry });
+                    else JSStore._rawSet('js.auth.' + userPhone, JSON.stringify(cached));
+                }
+                if (updatedData.name) JSStore.setItem('v_name', updatedData.name);
+                Swal.fire({
+                    title: '✅ تم الحفظ',
+                    text: synced ? 'تم حفظ التعديلات ومزامنتها.' : 'تم الحفظ محلياً وسيتم رفع التعديلات للسحابة عند عودة الاتصال.',
+                    icon: 'success',
+                    confirmButtonColor: '#22c55e'
+                }).then(() => { location.reload(); });
             } catch (e) {
-                Swal.fire('❌ خطأ في الشبكة', e.message, 'error');
+                Swal.fire('❌ خطأ', e.message, 'error');
             }
         }
     });
 }
-// 🔄 تنقيص عداد الأجهزة تلقائياً لو العميل قفل التطبيق فجأة بدون تسجيل خروج
-window.addEventListener('beforeunload', function (e) {
-    const phone = localStorage.getItem('v_phone');
-    if (phone) {
-        const url = `${DB_URL}/${phone}/activeSessions.json`;
-        
-        // جلب العداد الحالي بطريقة سريعة ومضمونة الاستمرار أثناء إغلاق الصفحة
-        fetch(url)
-            .then(res => res.json())
-            .then(currentSessions => {
-                const sessions = currentSessions || 0;
-                const newSessions = sessions > 0 ? sessions - 1 : 0;
-                
-                // إضافة keepalive لضمان وصول الطلب للسيرفر حتى بعد قفل المتصفح
-                fetch(url, {
-                    method: 'PUT',
-                    body: JSON.stringify(newSessions),
-                    keepalive: true
-                });
-            }).catch(err => console.log(err));
+
+/* ===== Transport / Backup / Updates UI (offline-first runtime) ===== */
+function reloadStateFromStorage() {
+    try {
+        slots = JSStore.getJSON('v_slots', Array(10).fill().map(() => []));
+        slotNames = JSStore.getJSON('v_slot_names', Array(10).fill().map((_, i) => `فاتورة ${i + 1}`));
+        proSlots = JSStore.getJSON('v_pro_slots', Array(5).fill().map(() => []));
+        proSlotNames = JSStore.getJSON('v_pro_slot_names', Array(5).fill().map((_, i) => `مشتريات ${i + 1}`));
+        configButtons = JSStore.getJSON('userButtons', configButtons);
+    } catch (e) { console.warn('reloadStateFromStorage', e); }
+}
+
+function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function updateConnectionBadge(st) {
+    const el = document.getElementById('connection-status');
+    if (!el || !st) return;
+    el.textContent = st.text;
+    el.classList.remove('status-online', 'status-offline');
+    el.classList.add(st.connected ? 'status-online' : 'status-offline');
+    const pendingEl = document.getElementById('transport-pending-count');
+    if (pendingEl) pendingEl.textContent = st.pending;
+}
+
+function renderTransportSettings() {
+    const box = document.getElementById('transport-tab-content');
+    if (!box || typeof Transport === 'undefined') return;
+    const cfg = Transport.getConfig();
+    const st = Transport.status();
+    const bridges = Transport.getBridges();
+    const bridgeRows = bridges.length ? bridges.map(b => {
+        const stateText = b.status === 'connected' ? '🟢 متصل' : (b.status === 'connecting' ? '🟡 جاري الاتصال' : '🔴 غير متصل');
+        return `<div style="display:flex; justify-content:space-between; align-items:center; background:#111; border:1px solid var(--border); border-radius:8px; padding:8px; margin-bottom:6px; font-size:0.8rem;">
+            <span>${escapeHtml(b.name)}<br><small style="color:var(--text-dim)">${escapeHtml(b.url)} — ${stateText}</small></span>
+            <button type="button" onclick="removeBridgeFromUI(${escapeHtml(JSON.stringify(b.url))})" style="background:var(--danger); color:#fff; border:none; border-radius:6px; padding:6px 10px; cursor:pointer;">حذف</button>
+        </div>`;
+    }).join('') : '<div style="color:var(--text-dim); font-size:0.8rem; margin-bottom:8px;">لا توجد جسور مضافة. أضف عنوان جهاز الكمبيوتر الذي يعمل عليه جسر Just Scan.</div>';
+    box.innerHTML = `
+        <div style="background:#000; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; font-size:0.85rem;">
+            الحالة: <b>${escapeHtml(st.text)}</b><br>
+            رسائل معلّقة: <b id="transport-pending-count">${st.pending}</b>
+            ${st.pending ? `<button type="button" onclick="flushTransportFromUI()" style="margin-right:8px; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:4px 10px; cursor:pointer;">إرسال الآن</button>` : ''}
+        </div>
+        <h4 style="margin:0 0 8px;">🌐 جسور الشبكة المحلية (LAN WebSocket)</h4>
+        <div id="bridge-list">${bridgeRows}</div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="text" id="bridge-url-input" placeholder="ws://192.168.1.10:8765" style="margin:0; flex:2; font-size:0.85rem;">
+            <input type="text" id="bridge-name-input" placeholder="اسم الجهاز" style="margin:0; flex:1; font-size:0.85rem;">
+            <button type="button" onclick="addBridgeFromUI()" style="background:var(--success); color:#fff; border:none; border-radius:8px; padding:8px 12px; cursor:pointer; font-weight:bold;">إضافة</button>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:12px;">
+            <button type="button" onclick="discoverBridgesFromUI()" style="flex:1; background:var(--card-bg); border:1px solid var(--border); color:#fff; border-radius:8px; padding:8px; cursor:pointer; font-size:0.8rem;">🔎 اكتشاف تلقائي (mDNS)</button>
+            <button type="button" onclick="Transport.reconnectAll()" style="flex:1; background:var(--card-bg); border:1px solid var(--border); color:#fff; border-radius:8px; padding:8px; cursor:pointer; font-size:0.8rem;">🔄 إعادة الاتصال</button>
+        </div>
+        <div id="discover-results" style="font-size:0.8rem; margin-bottom:10px; color:var(--text-dim);"></div>
+        <h4 style="margin:0 0 8px;">🔌 Serial / Bluetooth</h4>
+        <div style="font-size:0.8rem; color:var(--text-dim); margin-bottom:6px;">Serial: ${st.serial ? '🟢 متصل' : '🔴 غير متصل'} | Bluetooth: ${st.bluetooth ? '🟢 متصل' : '🔴 غير متصل'}</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+            <button type="button" onclick="connectSerialFromUI()" style="flex:1; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:8px; cursor:pointer; font-size:0.8rem;">🔌 توصيل Serial</button>
+            <button type="button" onclick="connectBluetoothFromUI()" style="flex:1; background:#6c5ce7; color:#fff; border:none; border-radius:8px; padding:8px; cursor:pointer; font-size:0.8rem;">📶 توصيل Bluetooth</button>
+        </div>
+        <h4 style="margin:0 0 8px;">قنوات الإرسال (الأولوية: LAN ثم Serial ثم Bluetooth ثم السحابة)</h4>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.lan ? 'checked' : ''} onchange="Transport.setChannel('lan', this.checked)"> الشبكة المحلية (LAN) — بدون إنترنت</label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.serial ? 'checked' : ''} onchange="Transport.setChannel('serial', this.checked)"> Serial / USB / Bluetooth SPP — بدون إنترنت</label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.bluetooth ? 'checked' : ''} onchange="Transport.setChannel('bluetooth', this.checked)"> Bluetooth BLE — بدون إنترنت</label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:6px;"><input type="checkbox" ${cfg.channels.ntfy ? 'checked' : ''} onchange="Transport.setChannel('ntfy', this.checked)"> السحابة الاحتياطية (ntfy — تحتاج إنترنت)</label>
+    `;
+}
+
+function addBridgeFromUI() {
+    const urlEl = document.getElementById('bridge-url-input');
+    const nameEl = document.getElementById('bridge-name-input');
+    const url = ((urlEl && urlEl.value) || '').trim();
+    if (!url) return alert('اكتب عنوان الجسر، مثال: ws://192.168.1.10:8765');
+    Transport.addBridge(url, ((nameEl && nameEl.value) || '').trim() || undefined);
+    renderTransportSettings();
+}
+function removeBridgeFromUI(url) { Transport.removeBridge(url); renderTransportSettings(); }
+function flushTransportFromUI() { Transport.flushPending(); renderTransportSettings(); }
+async function connectSerialFromUI() {
+    try { await Transport.connectSerial(); }
+    catch (e) { if (!e || e.name !== 'NotFoundError') alert((e && e.message) || String(e)); }
+    renderTransportSettings();
+}
+async function connectBluetoothFromUI() {
+    try { await Transport.connectBluetooth(); }
+    catch (e) { if (!e || e.name !== 'NotFoundError') alert((e && e.message) || String(e)); }
+    renderTransportSettings();
+}
+async function discoverBridgesFromUI() {
+    const box = document.getElementById('discover-results');
+    if (box) box.textContent = '⏳ جاري البحث في الشبكة المحلية...';
+    try {
+        const found = await Transport.discover(2500);
+        if (!found || !found.length) {
+            if (box) box.textContent = 'لم يتم العثور على جسور تلقائياً. شغّل جسر Just Scan على الكمبيوتر (نفس الشبكة) أو أضف العنوان يدوياً.';
+            return;
+        }
+        const added = [];
+        found.forEach(f => { (f.urls || []).forEach(u => { Transport.addBridge(u, f.name || undefined); added.push(u); }); });
+        if (box) box.textContent = added.length ? ('✅ تمت إضافة: ' + added.join(' , ')) : 'تم العثور على جسور لكن بدون عناوين صالحة.';
+        renderTransportSettings();
+    } catch (e) { if (box) box.textContent = 'تعذر الاكتشاف: ' + ((e && e.message) || e); }
+}
+
+/* ---- Local backup export / import ---- */
+async function exportBackupFromUI() {
+    try {
+        const backup = JSStore.exportBackup();
+        const text = JSON.stringify(backup, null, 2);
+        const filename = `just-scan-backup-${backup.profile}-${new Date().toISOString().slice(0, 10)}.json`;
+        let saved = false;
+        if (window.JSDesktop && window.JSDesktop.saveBackup) {
+            const res = await window.JSDesktop.saveBackup(filename, text);
+            saved = !!(res && res.saved);
+        }
+        if (!saved) {
+            const blob = new Blob([text], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        }
+        const statusEl = document.getElementById('backup-status');
+        if (statusEl) statusEl.innerText = `✅ تم تصدير النسخة الاحتياطية (${filename})`;
+    } catch (e) { alert('فشل التصدير: ' + (e.message || e)); }
+}
+async function importBackupFromUI() {
+    if (window.JSDesktop && window.JSDesktop.pickBackup) {
+        try {
+            const res = await window.JSDesktop.pickBackup();
+            if (!res || res.canceled) return;
+            if (res.content) applyBackupText(res.content);
+        } catch (e) { alert('فشل الاستيراد: ' + (e.message || e)); }
+        return;
     }
-});
+    const input = document.getElementById('backup-file-input');
+    if (input) { input.value = ''; input.click(); }
+}
+async function importBackupFromFile(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try { applyBackupText(await file.text()); } catch (e) { alert('تعذر قراءة الملف: ' + (e.message || e)); }
+}
+function applyBackupText(text) {
+    if (!confirm('سيتم استبدال الفواتير والإعدادات المحلية للحساب الحالي ببيانات النسخة الاحتياطية. متابعة؟')) return;
+    try {
+        const n = JSStore.importBackup(text);
+        const statusEl = document.getElementById('backup-status');
+        if (statusEl) statusEl.innerText = `✅ تم استيراد ${n} عنصر — سيتم إعادة التحميل...`;
+        setTimeout(() => location.reload(), 600);
+    } catch (e) { alert('ملف النسخة غير صالح: ' + (e.message || e)); }
+}
+
+/* ---- Updates (auto check + manual check) ---- */
+let lastUpdateInfo = null;
+function setUpdateStatus(text) { const el = document.getElementById('update-status'); if (el) el.textContent = text; }
+async function refreshAppVersion() {
+    let v = APP_VERSION;
+    try { if (window.JSDesktop && window.JSDesktop.getVersion) v = await window.JSDesktop.getVersion(); } catch (e) { /* ignore */ }
+    const el = document.getElementById('app-version-label');
+    if (el) el.textContent = v;
+}
+function handleDesktopUpdateEvent(ev) {
+    if (!ev || !ev.state) return;
+    const installBtn = document.getElementById('install-update-btn');
+    if (ev.state === 'checking') setUpdateStatus('⏳ جاري التحقق من التحديثات...');
+    else if (ev.state === 'available') setUpdateStatus(`⬇️ يوجد تحديث جديد (${ev.version || ''}) — جاري التحميل في الخلفية...`);
+    else if (ev.state === 'downloading') setUpdateStatus(`⬇️ جاري تحميل التحديث... ${ev.percent != null ? ev.percent + '%' : ''}`);
+    else if (ev.state === 'downloaded') {
+        setUpdateStatus(`✅ تم تحميل التحديث (${ev.version || ''}). اضغط "تثبيت التحديث" لإعادة التشغيل والتثبيت.`);
+        if (installBtn) installBtn.style.display = 'block';
+        if (!window.__updateToastShown) {
+            window.__updateToastShown = true;
+            try { Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'تحديث جديد جاهز للتثبيت', showConfirmButton: false, timer: 4000 }); } catch (e) { /* ignore */ }
+        }
+    }
+    else if (ev.state === 'none') setUpdateStatus('✅ أنت تستخدم أحدث إصدار.');
+    else if (ev.state === 'error') setUpdateStatus('⚠️ تعذر التحقق من التحديثات: ' + (ev.message || ''));
+}
+async function autoCheckUpdates() {
+    try {
+        if (window.JSDesktop && window.JSDesktop.checkForUpdates) {
+            const res = await window.JSDesktop.checkForUpdates();
+            if (res && res.state && res.state !== 'dev') { handleDesktopUpdateEvent(res.state === 'checked' ? { state: 'checking' } : res); return; }
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        const info = await JSUpdater.check({ currentVersion: APP_VERSION });
+        lastUpdateInfo = info;
+        if (info.updateAvailable) setUpdateStatus(`⬆️ يتوفر إصدار أحدث (${info.latest}). يمكنك تحديث التطبيق من صفحة الإصدارات.`);
+    } catch (e) { /* offline or rate limited: silent */ }
+}
+async function checkUpdatesFromUI() {
+    setUpdateStatus('⏳ جاري التحقق من التحديثات...');
+    try {
+        if (window.JSDesktop && window.JSDesktop.checkForUpdates) {
+            const res = await window.JSDesktop.checkForUpdates();
+            if (res && res.state && res.state !== 'dev') {
+                if (res.state === 'checked') setUpdateStatus('✅ أنت تستخدم أحدث إصدار.');
+                else handleDesktopUpdateEvent(res);
+                return;
+            }
+        }
+        const info = await JSUpdater.check({ currentVersion: APP_VERSION });
+        lastUpdateInfo = info;
+        if (info.updateAvailable) setUpdateStatus(`⬆️ يتوفر إصدار أحدث (${info.latest}). اضغط "صفحة الإصدارات على GitHub" للتحميل.`);
+        else setUpdateStatus(`✅ أنت تستخدم أحدث إصدار (${APP_VERSION}).`);
+    } catch (e) { setUpdateStatus('⚠️ تعذر التحقق من التحديثات (تحتاج اتصال إنترنت): ' + (e.message || e)); }
+}
+function openLatestRelease() {
+    const url = (lastUpdateInfo && lastUpdateInfo.url) || 'https://github.com/VOLTIR-HEMA/scanner/releases/latest';
+    if (window.JSDesktop && window.JSDesktop.openExternal) window.JSDesktop.openExternal(url);
+    else window.open(url, '_blank', 'noopener');
+}
+function installUpdateFromUI() {
+    if (window.JSDesktop && window.JSDesktop.installUpdate) window.JSDesktop.installUpdate();
+    else alert('التثبيت التلقائي متاح في تطبيق سطح المكتب. في المتصفح حمّل التحديث من صفحة الإصدارات.');
+}
+if (window.JSDesktop && window.JSDesktop.onUpdateStatus) window.JSDesktop.onUpdateStatus(handleDesktopUpdateEvent);
 
     </script>
     <!-- غطاء خلفي شفاف لتعتيم الشاشة عند ظهور النافذة -->

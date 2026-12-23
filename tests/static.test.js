@@ -1,0 +1,161 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const http = require('node:http');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+function inlineScripts(html) {
+    const out = [];
+    const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+    let m;
+    while ((m = re.exec(html))) out.push(m[1]);
+    return out;
+}
+
+test('all application scripts parse without syntax errors', () => {
+    ['index.html', 'admin.html'].forEach(f => {
+        inlineScripts(read(f)).forEach((code, i) => {
+            assert.doesNotThrow(() => new vm.Script(code, { filename: f + '#inline' + i }), f + ' inline script ' + i);
+        });
+    });
+    ['js/storage.js', 'js/transport.js', 'js/updater.js', 'main.js', 'preload.js', 'bridge/server.js', 'bridge/discover.js'].forEach(f => {
+        assert.doesNotThrow(() => new vm.Script(read(f), { filename: f }), f);
+    });
+});
+
+test('desktop app is self-contained offline (vendored libs, no CDN scripts)', () => {
+    const index = read('index.html');
+    assert.ok(index.includes('src="vendor/html5-qrcode.min.js"'));
+    assert.ok(index.includes('src="vendor/sweetalert2.all.min.js"'));
+    assert.ok(fs.existsSync(path.join(ROOT, 'vendor', 'html5-qrcode.min.js')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'vendor', 'sweetalert2.all.min.js')));
+    assert.ok(!/<script[^>]+src="https?:\/\//i.test(index), 'index.html must not load scripts from the internet');
+    const admin = read('admin.html');
+    assert.ok(!/<script[^>]+src="https?:\/\//i.test(admin));
+});
+
+test('no baked-in developer account and no single-session/device lock', () => {
+    assert.equal(fs.existsSync(path.join(ROOT, 'users.json')), false, 'users.json dev account must be removed');
+    const index = read('index.html');
+    const admin = read('admin.html');
+    assert.ok(!index.includes('activeSessions'));
+    assert.ok(!admin.includes('activeSessions'));
+    assert.ok(!index.includes('beforeunload'));
+    assert.ok(!index.includes('localStorage.clear'));
+    assert.ok(index.includes('JSStore.clearSession()'));
+    assert.ok(index.includes("JSStore.verifyOffline(phone, pass)") || index.includes('verifyOffline'));
+});
+
+test('offline storage + transport hooks are wired into the app', () => {
+    const index = read('index.html');
+    assert.ok(index.includes('src="js/storage.js"'));
+    assert.ok(index.includes('src="js/transport.js"'));
+    assert.ok(index.includes('src="js/updater.js"'));
+    assert.ok(index.includes('Transport.send(message)'));
+    assert.ok(index.includes('JSStore.flushOutbox()'));
+    assert.ok(index.includes('JSStore.exportBackup()'));
+    assert.ok(index.includes('JSStore.importBackup(text)'));
+    assert.ok(index.includes('Transport.connectSerial()'));
+    assert.ok(index.includes('Transport.connectBluetooth()'));
+    assert.ok(index.includes('transport-tab-content'));
+});
+
+test('versions stay in sync across app, package and bridge', () => {
+    const pkg = JSON.parse(read('package.json'));
+    const index = read('index.html');
+    const m = index.match(/const APP_VERSION = '([^']+)'/);
+    assert.ok(m, 'APP_VERSION missing');
+    assert.equal(m[1], pkg.version);
+    const bridge = require('../bridge/server.js');
+    assert.equal(bridge.VERSION, pkg.version);
+    assert.ok(pkg.build.files.includes('vendor/**/*'));
+    assert.equal(pkg.build.nsis.perMachine, false, 'installer must install per-user, not machine-wide');
+    assert.equal(pkg.build.publish[0].owner, 'VOLTIR-HEMA');
+    assert.equal(pkg.build.publish[0].repo, 'scanner');
+});
+
+test('multi-user installer/session config: Electron userData is per OS user and no credentials are baked in', () => {
+    const main = read('main.js');
+    assert.ok(!/password\s*[:=]\s*['"][^'"]+['"]/i.test(main), 'no hardcoded passwords in main process');
+    assert.ok(!/password\s*[:=]\s*['"][^'"]+['"]/i.test(read('preload.js')));
+    const pkg = JSON.parse(read('package.json'));
+    assert.equal(pkg.build.nsis.perMachine, false);
+    assert.equal(pkg.build.nsis.deleteAppDataOnUninstall, false);
+    // No custom userData path override: Electron defaults to %APPDATA%\Just Scan (per Windows user + per account profile storage inside it)
+    assert.ok(!main.includes('setPath(\'userData\''));
+});
+
+test('bridge core parses legacy messages', () => {
+    const bridge = require('../bridge/server.js');
+    assert.equal(bridge.toSerialString('123_ent'), '123\r');
+    assert.equal(bridge.toSerialString('enter'), '\r');
+    assert.equal(bridge.toSerialString('esc'), '\x1b');
+    assert.equal(bridge.toSerialString('f8'), '');
+    assert.deepEqual(bridge.parseInput('ABC_ent'), { text: 'ABC', enter: true });
+    assert.deepEqual(bridge.parseInput('f9'), { key: 'f9' });
+});
+
+test('LAN bridge accepts multiple clients offline, acks input, enforces optional token and serves /health', async () => {
+    const bridge = require('../bridge/server.js');
+    const { WebSocket } = require('ws');
+    const srv = await bridge.createBridgeServer({ port: 18765, host: '127.0.0.1', mdns: false, token: 'secret', logger: () => {} });
+    let ws1 = null, ws2 = null;
+    try {
+        const health = await new Promise((resolve, reject) => {
+            http.get('http://127.0.0.1:' + srv.port + '/health', res => {
+                let body = '';
+                res.on('data', c => { body += c; });
+                res.on('end', () => resolve(JSON.parse(body)));
+            }).on('error', reject);
+        });
+        assert.equal(health.app, 'just-scan-bridge');
+        assert.equal(health.tokenRequired, true);
+
+        const connect = (url) => new Promise((resolve, reject) => {
+            const ws = new WebSocket(url);
+            ws.inbox = [];
+            ws.on('message', d => ws.inbox.push(JSON.parse(String(d))));
+            ws.on('open', () => resolve(ws));
+            ws.on('error', reject);
+        });
+        const waitFor = async (ws, predicate, label) => {
+            const deadline = Date.now() + 3000;
+            while (Date.now() < deadline) {
+                const idx = ws.inbox.findIndex(predicate);
+                if (idx >= 0) return ws.inbox.splice(idx, 1)[0];
+                await new Promise(r => setTimeout(r, 10));
+            }
+            throw new Error('timeout waiting for ' + label + '; inbox=' + JSON.stringify(ws.inbox));
+        };
+        ws1 = await connect('ws://127.0.0.1:' + srv.port);
+        ws2 = await connect('ws://127.0.0.1:' + srv.port + '?token=secret');
+        const w1 = await waitFor(ws1, m => m.type === 'welcome', 'ws1 welcome');
+        const w2 = await waitFor(ws2, m => m.type === 'welcome', 'ws2 welcome');
+        assert.equal(w1.type, 'welcome');
+        assert.equal(w2.type, 'welcome');
+
+        // Unauthorized client gets an error
+        ws1.send(JSON.stringify({ v: 1, type: 'input', id: 'x1', message: 'BAD_ent' }));
+        const err = await waitFor(ws1, m => m.type === 'error', 'ws1 unauthorized error');
+        assert.equal(err.type, 'error');
+        assert.equal(err.error, 'unauthorized');
+
+        // Authorized client gets ack, multiple clients can be connected at once
+        ws2.send(JSON.stringify({ v: 1, type: 'input', id: 'a1', message: 'ABC_ent', token: 'secret' }));
+        const ack = await waitFor(ws2, m => m.type === 'ack' && m.id === 'a1', 'ws2 ack');
+        assert.ok(ack && ack.ok === true);
+        const info = srv.info();
+        assert.equal(info.clients, 2);
+        assert.equal(info.inputCount, 1);
+    } finally {
+        try { if (ws1) ws1.terminate(); } catch (e) { /* ignore */ }
+        try { if (ws2) ws2.terminate(); } catch (e) { /* ignore */ }
+        srv.close();
+    }
+});
