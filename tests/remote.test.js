@@ -116,15 +116,16 @@ test('remote controller streams screen frames on demand and executes mouse actio
         capture: async (opts) => {
             captures++;
             captureArgs = opts;
-            return { dataUrl: 'data:image/jpeg;base64,AAAA', width: 420, height: 300, screenWidth: 1280, screenHeight: 1024 };
+            return { dataUrl: 'data:image/jpeg;base64,AAAA', width: 1088, height: 870, screenWidth: 1280, screenHeight: 1024, cursor: { u: 0.4, v: 0.6 } };
         },
         now: () => clock, version: '5.0.0', requestTimeoutMs: 1000, frameTimeoutMs: 200
     });
     try {
         controller.start();
         assert.equal(controller.isActive(), false);
+        assert.deepEqual(mouse, ['warm'], 'mouse helper is warmed once at start so the first touch is instant');
         controller.handleInput({ sid: 'a', seq: 1, t: 'move', u: 0.5, v: 0.5 });
-        assert.equal(mouse.length, 0, 'input is ignored before the viewer is active');
+        assert.deepEqual(mouse, ['warm'], 'input is ignored before the viewer is active');
 
         controller.handleRequest({ on: true, w: 800, fps: 5, q: 70 });
         assert.equal(controller.isActive(), true);
@@ -139,6 +140,7 @@ test('remote controller streams screen frames on demand and executes mouse actio
         assert.equal(screenPuts[0].body.jpg, 'data:image/jpeg;base64,AAAA');
         assert.equal(screenPuts[0].body.sw, 1280);
         assert.equal(screenPuts[0].body.sh, 1024);
+        assert.deepEqual(screenPuts[0].body.cursor, { u: 0.4, v: 0.6 });
 
         assert.equal(controller.handleInput({ sid: 'a', seq: 1, t: 'move', u: 0.5, v: 0.5 }), true);
         assert.equal(controller.handleInput({ sid: 'a', seq: 1, t: 'move', u: 0.1, v: 0.1 }), false, 'duplicate sequence is ignored');
@@ -162,7 +164,7 @@ test('remote controller streams screen frames on demand and executes mouse actio
 
         // Settings are clamped to safe bounds.
         controller.handleRequest({ on: true, w: 99999, fps: 99, q: 1 });
-        assert.deepEqual(controller.getState().settings, { width: 960, fps: 6, quality: 25 });
+        assert.deepEqual(controller.getState().settings, { width: 1280, fps: 10, quality: 25 });
 
         // Turning the viewer off stops capture and clears the published frame.
         controller.handleRequest({ on: false });
@@ -350,17 +352,26 @@ test('mobile remote client requests frames, streams SSE frames and sends mouse i
         assert.ok(req.keepalive);
 
         const es = FakeES.instances[0];
-        const frame = { v: 1, ts: 1001, w: 420, h: 315, sw: 1280, sh: 960, jpg: 'data:image/jpeg;base64,BBBB' };
+        const frame = { v: 1, ts: 1001, w: 420, h: 315, sw: 1280, sh: 960, cursor: { u: 0.25, v: 0.75 }, jpg: 'data:image/jpeg;base64,BBBB' };
         es.emit('put', JSON.stringify({ path: '/', data: frame }));
         assert.equal(frames.length, 1);
         assert.equal(frames[0].jpg, frame.jpg);
         assert.equal(frames[0].sw, 1280);
+        assert.deepEqual(frames[0].cursor, { u: 0.25, v: 0.75 });
         assert.equal(statuses[statuses.length - 1].state, 'live');
+
+        // An older upload that arrives after a newer frame is ignored; newer frames pass.
+        es.emit('put', JSON.stringify({ path: '/', data: Object.assign({}, frame, { ts: 999, jpg: 'data:image/jpeg;base64,OLD' }) }));
+        assert.equal(frames.length, 1, 'stale out-of-order frame is dropped');
+        es.emit('put', JSON.stringify({ path: '/', data: Object.assign({}, frame, { ts: 1200, jpg: 'data:image/jpeg;base64,NEW', cursor: { u: 0.5, v: 0.5 } }) }));
+        assert.equal(frames.length, 2);
+        assert.equal(frames[1].jpg, 'data:image/jpeg;base64,NEW');
+        assert.equal(frames[1].cursor.u, 0.5);
 
         // malformed / empty payloads are ignored gracefully
         es.emit('put', JSON.stringify({ path: '/', data: { jpg: 'not-an-image' } }));
         es.emit('put', 'garbage');
-        assert.equal(frames.length, 1);
+        assert.equal(frames.length, 2);
 
         assert.equal(client.sendMove(0.25, 0.75), true);
         assert.equal(client.sendClick(0.1, 0.2, 'double'), true);
@@ -390,7 +401,7 @@ test('mobile remote client requests frames, streams SSE frames and sends mouse i
         await wait(75);
         const after = requests.filter(r => r.url.endsWith('/request.json') && r.body.on === true).length;
         assert.ok(after > before, 'viewer heartbeat repeats');
-        assert.equal(frames.length, 1);
+        assert.equal(frames.length, 2);
 
         // stale stream clears the image and reports stale state
         await wait(90);
@@ -529,7 +540,7 @@ test('touch gestures: dragging moves the cursor, two-finger drag pans and pinch 
     assert.equal(h.clicks.length, 0, 'dragging must not click');
     assert.ok(h.moves.length >= 3, 'drag sends multiple cursor moves');
     assert.equal(h.moves[0].u, 0.1);
-    assert.equal(h.moves[h.moves.length - 1].u, 0.4);
+    assert.equal(h.moves[h.moves.length - 1].u, 0.55, 'the latest drag position is sent');
     h.g.destroy();
 
     // Two-finger pinch out around the midpoint zooms in, keeping that point fixed

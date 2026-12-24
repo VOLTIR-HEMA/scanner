@@ -1,7 +1,7 @@
 {
   "name": "just-scan",
   "productName": "Just Scan",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "Just Scan Control - Windows background agent that receives barcode commands from the Just Scan mobile app over Firebase, LAN, Bluetooth or auto-discovery",
   "main": "main.js",
   "author": "VoltiR",

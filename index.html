@@ -669,6 +669,13 @@ body.remote-mode .remote-panel { display: block; }
 }
 .remote-viewport.has-frame img { display: block; }
 .remote-viewport.has-frame .remote-placeholder { display: none; }
+.remote-cursor {
+    position: absolute; left: 0; top: 0; width: 26px; height: 26px; z-index: 6;
+    display: none; pointer-events: none; transform-origin: 0 0; will-change: transform;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.75));
+}
+.remote-viewport.has-frame .remote-cursor { display: block; }
+.remote-cursor svg { width: 100%; height: 100%; display: block; }
 .remote-placeholder {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 6px; color: var(--text-dim); font-size: 0.8rem; font-weight: 700; text-align: center; padding: 12px 18px;
@@ -902,7 +909,7 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
     <div id="welcome-screen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center;">
         <span class="brand-mark" style="width: 68px; height: 68px; border-radius: 20px; margin-bottom: 18px;"><svg class="ico" style="width: 40px; height: 40px;" aria-hidden="true"><use href="#i-brand"></use></svg></span>
         <h1 style="color: var(--primary); font-size: 3rem; margin-bottom: 0;">Just Scan</h1>
-        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v5.1.0 — Offline Edition</p>
+        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v5.2.0 — Offline Edition</p>
         <button class="welcome-btn" onclick="document.getElementById('welcome-screen').style.display='none'; openSettings();" style="background: var(--primary); color: white; border: none; padding: 18px 42px; border-radius: 15px; font-weight: bold; font-size: 1.1rem; cursor: pointer;"><svg class="ico" aria-hidden="true"><use href="#i-login"></use></svg>بدء تسجيل الدخول</button>
     <div class="support-buttons-container" style="margin-top: 40px;">
     <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg>موقعنا الرسمي</a>
@@ -972,6 +979,9 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
             </div>
             <div class="remote-viewport" id="remote-viewport" aria-label="شاشة الكمبيوتر للتحكم باللمس">
                 <img id="remote-screen-img" alt="شاشة الكمبيوتر" draggable="false">
+                <div class="remote-cursor" id="remote-cursor" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 2.5 19 11.2l-6.8 1.6 3.6 7.4-2.8 1.3-3.6-7.4-4.9 4.1z" fill="#ffffff" stroke="#0b1220" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                </div>
                 <div class="remote-zoom-badge" id="remote-zoom-badge">100%</div>
                 <div class="remote-placeholder" id="remote-placeholder">
                     <svg class="ico" aria-hidden="true"><use href="#i-desktop"></use></svg>
@@ -1108,7 +1118,7 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
         <div id="transport-tab-content" class="settings-tab-content"></div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('update-tab-content')">
-            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (<span dir="ltr">v<span id="app-version-label">5.1.0</span></span>)</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (<span dir="ltr">v<span id="app-version-label">5.2.0</span></span>)</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
         </button>
         <div id="update-tab-content" class="settings-tab-content">
             <div id="update-status" style="color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px;">اضغط للتحقق من وجود تحديث جديد.</div>
@@ -1146,7 +1156,7 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
 </div>
     <script>
         /* ===== Just Scan offline-first runtime ===== */
-        const APP_VERSION = '5.1.0';
+        const APP_VERSION = '5.2.0';
         const JSStore = JSStorage.create({
             storage: (function () { try { return window.localStorage; } catch (e) { return null; } })(),
             indexedDB: window.indexedDB || null
@@ -1278,9 +1288,33 @@ let remoteGestures = null;
 let remoteInited = false;
 let remoteModeOn = false;
 let remoteView = { zoom: 1, panX: 0, panY: 0 };
+let remoteCursor = { u: 0.5, v: 0.5 };
+let remoteCursorLocalAt = -1e9;
 
+function remotePerfNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
 function getRemoteRootUrl() { return String(DB_URL).replace(/\/users\/?$/i, ''); }
 function remoteViewportEl() { return document.getElementById('remote-viewport'); }
+function updateRemoteCursorOverlay() {
+    const vp = remoteViewportEl();
+    const img = document.getElementById('remote-screen-img');
+    const cur = document.getElementById('remote-cursor');
+    if (!vp || !img || !cur || !remoteHasFrame()) return;
+    const vr = vp.getBoundingClientRect();
+    const ir = img.getBoundingClientRect();
+    if (!ir.width || !ir.height) return;
+    const x = (ir.left - vr.left) + remoteCursor.u * ir.width;
+    const y = (ir.top - vr.top) + remoteCursor.v * ir.height;
+    const scale = Math.max(0.9, Math.min(1.3, Math.sqrt(remoteView.zoom || 1)));
+    cur.style.transform = `translate(${(x - 4.9 * scale).toFixed(1)}px, ${(y - 2.7 * scale).toFixed(1)}px) scale(${scale.toFixed(2)})`;
+}
+function setRemoteCursor(u, v, local) {
+    const cu = Number(u), cv = Number(v);
+    if (!Number.isFinite(cu) || !Number.isFinite(cv)) return;
+    remoteCursor = { u: Math.max(0, Math.min(1, cu)), v: Math.max(0, Math.min(1, cv)) };
+    // Keep the cursor under the finger while touching; PC frames resync it shortly after release.
+    if (local) remoteCursorLocalAt = remotePerfNow();
+    updateRemoteCursorOverlay();
+}
 function remoteBounds() {
     const vp = remoteViewportEl();
     if (!vp) return { left: 0, top: 0, width: 0, height: 0 };
@@ -1305,6 +1339,7 @@ function applyRemoteView() {
     const inn = document.getElementById('remote-zoom-in');
     if (out) out.disabled = remoteView.zoom <= 1.001;
     if (inn) inn.disabled = remoteView.zoom >= JSTRemote.MAX_ZOOM - 0.001;
+    updateRemoteCursorOverlay();
 }
 function remoteZoomStep(delta) {
     if (typeof JSTRemote === 'undefined') return;
@@ -1344,6 +1379,8 @@ function clearRemoteImageFrame() {
     if (vp) vp.classList.remove('has-frame');
     const img = document.getElementById('remote-screen-img');
     if (img) { try { img.removeAttribute('src'); } catch (e) { /* ignore */ } }
+    remoteCursor = { u: 0.5, v: 0.5 };
+    remoteCursorLocalAt = -1e9;
 }
 function setRemoteImageFrame(frame) {
     if (!frame || !frame.jpg) return;
@@ -1354,6 +1391,10 @@ function setRemoteImageFrame(frame) {
     else if (frame.w > 0 && frame.h > 0) vp.style.aspectRatio = frame.w + ' / ' + frame.h;
     img.src = frame.jpg;
     vp.classList.add('has-frame');
+    // Follow the real PC pointer unless the user is actively dragging (local pointer is instant).
+    if (frame.cursor && (remotePerfNow() - remoteCursorLocalAt) > 700) {
+        remoteCursor = { u: frame.cursor.u, v: frame.cursor.v };
+    }
     applyRemoteView();
 }
 function handleRemoteStatus(st) {
@@ -1376,9 +1417,9 @@ function ensureRemoteClient() {
     remoteClient = JSTRemote.createClient({
         rootUrl: getRemoteRootUrl(),
         getPhone: () => (JSStore.getItem('v_phone') || null),
-        width: JSTRemote.DEFAULT_WIDTH || 420,
-        fps: JSTRemote.DEFAULT_FPS || 3,
-        quality: JSTRemote.DEFAULT_QUALITY || 48,
+        width: JSTRemote.DEFAULT_WIDTH || 1088,
+        fps: JSTRemote.DEFAULT_FPS || 8,
+        quality: JSTRemote.DEFAULT_QUALITY || 68,
         onFrame: (frame) => setRemoteImageFrame(frame),
         onClear: () => clearRemoteImageFrame(),
         onStatus: (st) => handleRemoteStatus(st)
@@ -1464,13 +1505,17 @@ function initRemoteDesktop() {
         mapPoint: (x, y) => JSTRemote.mapPointToScreen(x, y, remoteBounds(), remoteView),
         onMove: (u, v) => {
             if (!remoteHasFrame() || !remoteClient || !remoteClient.isViewing()) return;
+            setRemoteCursor(u, v, true);
             remoteClient.sendMove(u, v);
         },
         onClick: (u, v, kind) => {
             if (!remoteHasFrame() || !remoteClient || !remoteClient.isViewing()) return;
+            setRemoteCursor(u, v, true);
             remoteClient.sendClick(u, v, kind);
         }
     });
+    const screenImg = document.getElementById('remote-screen-img');
+    if (screenImg) screenImg.addEventListener('load', () => updateRemoteCursorOverlay());
     const down = (ev) => {
         try { vp.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
         remoteGestures.pointerDown(ev.pointerId, ev.clientX, ev.clientY);

@@ -14,17 +14,17 @@
     'use strict';
 
     const DEFAULT_ROOT = 'https://just-scan-19ce1-default-rtdb.firebaseio.com';
-    const DEFAULT_WIDTH = 420;
-    const DEFAULT_FPS = 3;
-    const DEFAULT_QUALITY = 48;
+    const DEFAULT_WIDTH = 1088;
+    const DEFAULT_FPS = 8;
+    const DEFAULT_QUALITY = 68;
     const MIN_ZOOM = 1;
     const MAX_ZOOM = 4;
     const HEARTBEAT_MS = 5000;
     const STALE_MS = 4500;
     const POLL_MS = 850;
-    const MOVE_THROTTLE_MS = 34;
-    const SINGLE_DELAY_MS = 260;
-    const DOUBLE_WINDOW_MS = 340;
+    const MOVE_THROTTLE_MS = 20;
+    const SINGLE_DELAY_MS = 160;
+    const DOUBLE_WINDOW_MS = 320;
     const TAP_MAX_MS = 450;
     const TAP_MAX_MOVE = 12;
     const DOUBLE_MAX_DIST = 38;
@@ -163,6 +163,7 @@
         let seq = 0;
         let sessionId = newSid(now);
         let lastFrameAt = 0;
+        let lastFrameTs = 0;
         let statusState = 'idle';
         let statusDetail = '';
 
@@ -209,13 +210,25 @@
                 return;
             }
             if (typeof data !== 'object' || typeof data.jpg !== 'string' || !/^data:image\//i.test(data.jpg)) return;
+            const ts = Number(data.ts) || 0;
+            // Frames are uploaded in parallel; drop any older frame that arrives after a newer one.
+            if (ts && lastFrameTs && ts < lastFrameTs) return;
+            if (ts > lastFrameTs) lastFrameTs = ts;
+            let cursor = null;
+            if (data.cursor && typeof data.cursor === 'object') {
+                const cu = Number(data.cursor.u), cv = Number(data.cursor.v);
+                if (Number.isFinite(cu) && Number.isFinite(cv)) {
+                    cursor = { u: Math.max(0, Math.min(1, cu)), v: Math.max(0, Math.min(1, cv)) };
+                }
+            }
             const frame = {
                 v: Number(data.v) || 1,
-                ts: Number(data.ts) || 0,
+                ts,
                 w: Number(data.w) || 0,
                 h: Number(data.h) || 0,
                 sw: Number(data.sw) || 0,
                 sh: Number(data.sh) || 0,
+                cursor,
                 jpg: data.jpg
             };
             lastFrameAt = now();
@@ -325,6 +338,7 @@
             sessionId = newSid(now);
             seq = 0;
             lastFrameAt = 0;
+            lastFrameTs = 0;
             openStream(phone);
             sendRequest(true);
             if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
@@ -340,6 +354,7 @@
             closeStream();
             sendRequest(false);
             lastFrameAt = 0;
+            lastFrameTs = 0;
             try { onClear(); } catch (e) { /* ignore */ }
             setStatus('idle');
             return true;

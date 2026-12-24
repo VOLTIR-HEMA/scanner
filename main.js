@@ -52,9 +52,10 @@ async function captureScreenFrame(opts) {
     const display = screen.getPrimaryDisplay();
     const sw = Math.max(1, display.size.width);
     const sh = Math.max(1, display.size.height);
-    const width = Math.max(160, Math.min(1280, Math.round(Number(opts.width) || 420)));
+    // Never upscale beyond the real screen width; allow up to native 1280 for sharp text.
+    const width = Math.max(160, Math.min(1280, sw, Math.round(Number(opts.width) || 1088)));
     const height = Math.max(90, Math.round(width * sh / sw));
-    const quality = Math.max(20, Math.min(90, Math.round(Number(opts.quality) || 48)));
+    const quality = Math.max(20, Math.min(90, Math.round(Number(opts.quality) || 68)));
     const sources = await desktopCapturer.getSources({
         types: ['screen'],
         thumbnailSize: { width, height },
@@ -67,12 +68,25 @@ async function captureScreenFrame(opts) {
     const jpeg = thumb.toJPEG(quality);
     if (!jpeg || !jpeg.length) return null;
     const size = thumb.getSize();
+    // The thumbnail has no mouse pointer, so publish the real cursor position with every frame
+    // and let the phone draw a crisp pointer overlay on top of the screen image.
+    let cursor = null;
+    try {
+        const pt = typeof screen.getCursorScreenPoint === 'function' ? screen.getCursorScreenPoint() : null;
+        const b = display.bounds || { x: 0, y: 0, width: sw, height: sh };
+        if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+            const u = Math.max(0, Math.min(1, (pt.x - (Number(b.x) || 0)) / sw));
+            const v = Math.max(0, Math.min(1, (pt.y - (Number(b.y) || 0)) / sh));
+            cursor = { u: Math.round(u * 10000) / 10000, v: Math.round(v * 10000) / 10000 };
+        }
+    } catch (e) { cursor = null; }
     return {
         dataUrl: 'data:image/jpeg;base64,' + jpeg.toString('base64'),
         width: size.width || width,
         height: size.height || height,
         screenWidth: sw,
-        screenHeight: sh
+        screenHeight: sh,
+        cursor
     };
 }
 

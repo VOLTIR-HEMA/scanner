@@ -1,4 +1,4 @@
-# Just Scan v5.1.0 — desktop background agent (Just Scan Control)
+# Just Scan v5.2.0 — desktop background agent (Just Scan Control)
 
 The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
 with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
@@ -8,7 +8,7 @@ types received commands into the active PC application. Clicking the tray icon s
 The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
 it is **not shipped inside the desktop installer** anymore.
 
-Mobile web app v5.1.0 updates:
+Mobile web app v5.2.0 updates:
 - **Remote control mode** (`js/remote.js`, `bridge/remote.js`): the app stays in its normal layout by default.
   The computer-screen button in the header (beside the **Just Scan** logo) turns remote control mode on/off.
   Only while it is on: the camera becomes a short strip at the top, the live PC screen panel appears directly
@@ -20,7 +20,13 @@ Mobile web app v5.1.0 updates:
   tap = left click, double tap = double click, two-finger tap = right click, two-finger drag = pan when zoomed,
   pinch = zoom. Zoom buttons (+, −, reset) and a zoom badge are in the panel header. The PC drives the mouse
   through a hidden PowerShell/Win32 `SendInput` helper (`bridge/mouse-helper.ps1`) — no native modules.
-  **Requires the updated desktop agent (v5.1.0)** — older agents (4.3.0 and below) do not watch the remote subtree.
+  **Requires the updated desktop agent (v5.2.0)** — older agents (4.3.0 and below) do not watch the remote subtree.
+  **Sharp screen + visible cursor + faster mouse (v5.2.0):** default stream is now 1088px wide at 68% JPEG quality
+  (capped at the real screen width, never upscaled) instead of 420px/48%, frame uploads are pipelined (up to 3
+  in flight, newest frame wins, older ones dropped by timestamp) instead of waiting for each upload, target FPS
+  is 8. Every frame carries the real PC cursor position (`cursor: {u,v}`) and the phone draws a crisp pointer
+  overlay that follows the finger instantly while dragging; the PowerShell mouse helper is pre-warmed when the
+  agent starts, drag updates are throttled at 20 ms and single-tap click delay is 160 ms instead of 260 ms.
 - **Scanner**: the fixed/smart toggle is back next to **تركيز**; smart mode auto-tracks detected barcodes and
   resets the scan box after a successful scan, then resumes tracking. The normal camera frame is 250px high;
   it shrinks to 150px only in remote control mode. Focus button, custom buttons and the keypad (decimal + 4 side
@@ -37,7 +43,7 @@ Mobile web app v5.1.0 updates:
 - Self-refresh guard: if GitHub Pages / the Android WebView serves an older cached copy, the page checks the
   latest `APP_VERSION` / `ADMIN_VERSION` in the background and reloads once from the network.
 - Settings tabs use the custom inline-SVG chevron instead of text arrows, and labels/version numbers render cleanly in RTL.
-- Admin page shows the deployed page version (`5.1.0`) and refreshes stale cached copies the same way.
+- Admin page shows the deployed page version (`5.2.0`) and refreshes stale cached copies the same way.
 - Expired-subscription screen now has a **تسجيل الخروج** button.
 - Camera automatically pauses into a stable idle state after 60s without activity (or when the page is hidden),
   and resumes with the **تشغيل** button without reopening the app.
@@ -136,7 +142,7 @@ Settings → **النقل والاتصال**:
 - CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
   installer + `latest.yml` to GitHub Releases.
 - Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
-  `VERSION` in `bridge/server.js`, commit, then `git tag v5.1.0 && git push origin v5.1.0`.
+  `VERSION` in `bridge/server.js`, commit, then `git tag v5.2.0 && git push origin v5.2.0`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
 - `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and

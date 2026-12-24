@@ -21,16 +21,17 @@ const https = require('https');
 const { spawn } = require('child_process');
 const fb = require('./firebase');
 
-const DEFAULT_WIDTH = 420;
-const DEFAULT_FPS = 3;
-const DEFAULT_QUALITY = 48;
+const DEFAULT_WIDTH = 1088;
+const DEFAULT_FPS = 8;
+const DEFAULT_QUALITY = 68;
 const MIN_WIDTH = 240;
-const MAX_WIDTH = 960;
+const MAX_WIDTH = 1280;
 const MIN_FPS = 1;
-const MAX_FPS = 6;
+const MAX_FPS = 10;
 const MIN_QUALITY = 25;
 const MAX_QUALITY = 85;
 const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+const MAX_PUBLISH_INFLIGHT = 3;
 
 function enc(segment) { return encodeURIComponent(String(segment)); }
 
@@ -59,7 +60,12 @@ async function writeJson(fetchImpl, url, method, body, timeoutMs) {
             init.body = JSON.stringify(body);
         }
         const res = await withTimeout(fetchImpl, url, init, timeoutMs || 6000);
-        return !!(res && res.ok !== false && (!res.status || res.status < 400));
+        const ok = !!(res && res.ok !== false && (!res.status || res.status < 400));
+        // Drain the small response body so the HTTP keep-alive connection can be reused.
+        if (ok && res && typeof res.text === 'function') {
+            try { await res.text(); } catch (e) { /* ignore body read errors */ }
+        }
+        return ok;
     } catch (e) {
         return false;
     }
@@ -415,7 +421,12 @@ function createRemoteController(options) {
     let lastMouse = null;
     let lastSid = '';
     let lastSeq = -Infinity;
+    let publishQueue = null;
+    let publishInFlight = 0;
+    let lastStopReason = 'stop';
     let sink = keepMovedSink ? null : (options.mouseSink || null);
+    let sinkWarmed = false;
+    const maxPublishInflight = Math.max(1, Math.round(Number(options.maxInflight) || MAX_PUBLISH_INFLIGHT));
 
     function ensureMouseSink() {
         if (keepMovedSink) return null;
@@ -423,6 +434,13 @@ function createRemoteController(options) {
         if (options.mouseSink) { sink = options.mouseSink; return sink; }
         sink = createMouseSink({ platform: options.platform || process.platform, userDataDir: options.userDataDir, logger, spawnImpl: options.spawnImpl, powershell: options.powershell });
         return sink;
+    }
+    function warmMouseSink() {
+        if (sinkWarmed) return;
+        const ms = ensureMouseSink();
+        if (!ms) return;
+        sinkWarmed = true;
+        if (typeof ms.warmUp === 'function') { try { ms.warmUp(); } catch (e) { /* ignore */ } }
     }
 
     function publishStatus(isActive, reason) {
@@ -444,9 +462,40 @@ function createRemoteController(options) {
         frameTimer = setTimeout(() => { frameTimer = null; runFrame(ep); }, Math.max(0, delay));
         if (frameTimer.unref) frameTimer.unref();
     }
+    // Uploads are pipelined (a few in flight at once) and intermediate frames are dropped when the
+    // link is slower than capture, so the phone always gets the newest frame as fast as possible.
+    function pumpPublish(ep) {
+        if (!fetchImpl) { publishQueue = null; return; }
+        while (active && ep === epoch && publishInFlight < maxPublishInflight && publishQueue) {
+            const payload = publishQueue;
+            publishQueue = null;
+            publishInFlight++;
+            writeJson(fetchImpl, screenUrl(rootUrl, phone), 'PUT', payload, frameTimeoutMs).then((ok) => {
+                if (!ok) {
+                    if (!lastFrameWriteErrorAt || now() - lastFrameWriteErrorAt > 5000) {
+                        lastFrameWriteErrorAt = now();
+                        logger('remote screen publish failed');
+                    }
+                    return;
+                }
+                if (active && ep === epoch) {
+                    if (!lastFrame || payload.ts >= lastFrame.ts) {
+                        lastFrame = { at: now(), ts: payload.ts, w: payload.w, h: payload.h, bytes: payload.jpg.length };
+                    }
+                    lastError = '';
+                } else if (!active) {
+                    // A frame finished uploading after the viewer stopped: make sure it is cleared again.
+                    clearScreen();
+                }
+            }).catch(() => {}).finally(() => {
+                publishInFlight = Math.max(0, publishInFlight - 1);
+                if (active && ep === epoch) pumpPublish(ep);
+            });
+        }
+    }
     async function runFrame(ep) {
         if (!active || ep !== epoch || !capture) return;
-        if (frameBusy) { scheduleFrame(ep, 80); return; }
+        if (frameBusy) { scheduleFrame(ep, 30); return; }
         frameBusy = true;
         const t0 = now();
         try {
@@ -460,14 +509,15 @@ function createRemoteController(options) {
                     sh: Number(shot.screenHeight) || 0,
                     jpg: String(shot.dataUrl)
                 };
-                const ok = await writeJson(fetchImpl, screenUrl(rootUrl, phone), 'PUT', payload, frameTimeoutMs);
-                if (ok) {
-                    lastFrame = { at: now(), w: payload.w, h: payload.h, bytes: payload.jpg.length };
-                    lastError = '';
-                } else if (!lastFrameWriteErrorAt || now() - lastFrameWriteErrorAt > 5000) {
-                    lastFrameWriteErrorAt = now();
-                    logger('remote screen publish failed');
+                const cur = shot.cursor;
+                if (cur && typeof cur === 'object') {
+                    const cu = clamp01(cur.u), cv = clamp01(cur.v);
+                    if (cu !== null && cv !== null) {
+                        payload.cursor = { u: Math.round(cu * 10000) / 10000, v: Math.round(cv * 10000) / 10000 };
+                    }
                 }
+                publishQueue = payload;
+                pumpPublish(ep);
             }
         } catch (e) {
             if (!lastErrorAt || now() - lastErrorAt > 5000) {
@@ -479,7 +529,7 @@ function createRemoteController(options) {
             frameBusy = false;
             if (active && ep === epoch) {
                 const interval = 1000 / settings.fps;
-                scheduleFrame(ep, Math.max(20, interval - (now() - t0)));
+                scheduleFrame(ep, Math.max(10, interval - (now() - t0)));
             }
         }
     }
@@ -488,8 +538,9 @@ function createRemoteController(options) {
         active = true;
         const ep = ++epoch;
         lastError = '';
-        const ms = ensureMouseSink();
-        if (ms && typeof ms.warmUp === 'function') { try { ms.warmUp(); } catch (e) { /* ignore */ } }
+        publishQueue = null;
+        lastStopReason = '';
+        warmMouseSink();
         publishStatus(true, 'start');
         scheduleFrame(ep, 0);
         return true;
@@ -499,9 +550,14 @@ function createRemoteController(options) {
         active = false;
         epoch++;
         if (frameTimer) { clearTimeout(frameTimer); frameTimer = null; }
+        publishQueue = null;
         lastRequestAt = 0;
-        if (!wasActive) return Promise.resolve(false);
-        publishStatus(false, reason || 'stop');
+        lastStopReason = reason || 'stop';
+        if (!wasActive && publishInFlight === 0) {
+            if (lastStopReason) publishStatus(false, lastStopReason);
+            return Promise.resolve(false);
+        }
+        publishStatus(false, lastStopReason);
         return clearScreen();
     }
     function checkTimeout() {
@@ -566,6 +622,8 @@ function createRemoteController(options) {
         started = true;
         activeTimer = setInterval(checkTimeout, 1500);
         if (activeTimer.unref) activeTimer.unref();
+        // Compile the PowerShell mouse helper now so the very first remote touch responds instantly.
+        warmMouseSink();
     }
     function stop() {
         started = false;
