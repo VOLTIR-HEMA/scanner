@@ -18,6 +18,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const fb = require('./firebase');
 const serverMod = require('./server');
+const remoteMod = require('./remote');
 const { createKeyboardSink } = require('./keyboard');
 
 let SerialPort = null;
@@ -93,6 +94,7 @@ function createAgent(options) {
     const accountRefreshMs = Number(options.accountRefreshMs) || 300000;
     const reconnectMin = options.reconnectMin === undefined ? 1500 : Number(options.reconnectMin);
     const reconnectMax = options.reconnectMax === undefined ? 20000 : Number(options.reconnectMax);
+    const remoteEnabled = options.remote !== false && typeof options.captureScreen === 'function';
 
     let settings = mergeSettings(options.settings || {});
     let started = false;
@@ -101,7 +103,7 @@ function createAgent(options) {
     let lastCommand = { message: '', source: '', at: 0, count: 0 };
 
     const rt = {
-        internet: { watcher: null, processor: null, connected: false, error: '', presenceTimer: null, presenceInFlight: false, presenceTimer2: null },
+        internet: { watcher: null, processor: null, connected: false, error: '', presenceTimer: null, presenceInFlight: false, presenceTimer2: null, remote: null, remoteWatcher: null, remoteConnected: false, remoteError: '' },
         lan: { desired: false, running: false, port: lanBasePort, clients: 0, urls: [], addresses: [], info: null, server: null, error: '', gen: 0, chain: Promise.resolve() },
         bluetooth: { enabled: false, supported: !!serialPortImpl, port: settings.bluetooth.port || '', connected: false, ports: [], error: '', serial: null, buffer: '', opening: false, retryTimer: null, flushTimer: null },
         auto: { enabled: false, discovered: [], scanning: false, timer: null, initialTimer: null }
@@ -135,7 +137,7 @@ function createAgent(options) {
         const payload = forceOffline
             ? { online: false, lastSeen: now(), version, device: os.hostname() }
             : {
-                online: overallOnline(), lastSeen: now(), version, device: os.hostname(),
+                online: overallOnline(), lastSeen: now(), version, device: os.hostname(), remote: remoteEnabled,
                 channels: { internet: !!rt.internet.connected, lan: !!rt.lan.running, bluetooth: !!rt.bluetooth.connected },
                 lan: (settings.channels.lan && rt.lan.running) ? { port: rt.lan.port, urls: rt.lan.urls.slice() } : null
             };
@@ -212,6 +214,7 @@ function createAgent(options) {
                 },
                 auto: { enabled: autoEnabled, detail: autoDetail, discovered: rt.auto.discovered.map(d => ({ name: d.name, urls: (d.urls || []).slice() })) }
             },
+            remote: { enabled: remoteEnabled, connected: !!(remoteEnabled && rt.internet.remoteConnected), active: !!(rt.internet.remote && rt.internet.remote.isActive()) },
             lastCommand: { message: lastCommand.message, source: lastCommand.source, at: lastCommand.at, count: lastCommand.count },
             version
         };
@@ -242,6 +245,14 @@ function createAgent(options) {
         const w = rt.internet.watcher;
         rt.internet.watcher = null;
         if (w) { try { w.stop(); } catch (e) { /* ignore */ } }
+        const rw = rt.internet.remoteWatcher;
+        rt.internet.remoteWatcher = null;
+        if (rw) { try { rw.stop(); } catch (e) { /* ignore */ } }
+        const rc = rt.internet.remote;
+        rt.internet.remote = null;
+        if (rc) { try { Promise.resolve(rc.stop()).catch(() => {}); } catch (e) { /* ignore */ } }
+        rt.internet.remoteConnected = false;
+        rt.internet.remoteError = '';
         rt.internet.processor = null;
         if (rt.internet.presenceTimer) { clearInterval(rt.internet.presenceTimer); rt.internet.presenceTimer = null; }
         if (rt.internet.presenceTimer2) { clearTimeout(rt.internet.presenceTimer2); rt.internet.presenceTimer2 = null; }
@@ -274,6 +285,34 @@ function createAgent(options) {
         });
         rt.internet.watcher = myWatcher;
         try { myWatcher.start(); } catch (e) { rt.internet.error = String((e && e.message) || e); }
+        if (remoteEnabled) {
+            const controller = remoteMod.createRemoteController({
+                rootUrl, phone: s.phone, fetchImpl, capture: options.captureScreen,
+                mouseSink: options.mouseSink, platform, userDataDir, logger, version,
+                width: options.remoteWidth, fps: options.remoteFps, quality: options.remoteQuality,
+                requestTimeoutMs: options.remoteRequestTimeoutMs
+            });
+            rt.internet.remote = controller;
+            controller.start();
+            let myRemoteWatcher = null;
+            myRemoteWatcher = remoteMod.createRemoteWatcher({
+                rootUrl, phone: s.phone, logger, reconnectMin, reconnectMax,
+                onConnection: (ok, detail) => {
+                    if (rt.internet.remoteWatcher !== myRemoteWatcher) return;
+                    rt.internet.remoteConnected = !!ok;
+                    rt.internet.remoteError = ok ? '' : String(detail || '');
+                    emitChange();
+                },
+                onUpdate: (state, changed, meta) => {
+                    if (rt.internet.remoteWatcher !== myRemoteWatcher || !rt.internet.remote) return;
+                    const wasActive = rt.internet.remote.isActive();
+                    rt.internet.remote.applyState(state, { changed, initial: !!(meta && meta.initial) });
+                    if (wasActive !== rt.internet.remote.isActive() || (meta && meta.initial)) emitChange();
+                }
+            });
+            rt.internet.remoteWatcher = myRemoteWatcher;
+            try { myRemoteWatcher.start(); } catch (e) { rt.internet.remoteError = String((e && e.message) || e); }
+        }
         rt.internet.presenceTimer = setInterval(() => { if (rt.internet.connected) writePresence(false).catch(() => {}); }, presenceMs);
         if (rt.internet.presenceTimer.unref) rt.internet.presenceTimer.unref();
     }

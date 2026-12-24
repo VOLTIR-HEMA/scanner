@@ -9,7 +9,7 @@
  * All scanner screens stay in the web/PWA app (index.html) and are not shipped in the desktop build.
  */
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, Notification, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, Notification, shell, screen, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { createAgent } = require('./bridge/agent');
@@ -45,6 +45,36 @@ function log() {
     try { console.log.apply(console, ['[just-scan]'].concat(Array.prototype.slice.call(arguments))); } catch (e) { /* ignore */ }
 }
 function wait(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+
+// ---------------- Remote desktop frame capture (primary display, scaled JPEG) ----------------
+async function captureScreenFrame(opts) {
+    opts = opts || {};
+    const display = screen.getPrimaryDisplay();
+    const sw = Math.max(1, display.size.width);
+    const sh = Math.max(1, display.size.height);
+    const width = Math.max(160, Math.min(1280, Math.round(Number(opts.width) || 420)));
+    const height = Math.max(90, Math.round(width * sh / sw));
+    const quality = Math.max(20, Math.min(90, Math.round(Number(opts.quality) || 48)));
+    const sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width, height },
+        fetchWindowIcons: false
+    });
+    if (!Array.isArray(sources) || !sources.length) return null;
+    let source = sources.find((s) => s && String(s.display_id || '') === String(display.id)) || sources[0];
+    const thumb = source && source.thumbnail;
+    if (!thumb || (typeof thumb.isEmpty === 'function' && thumb.isEmpty())) return null;
+    const jpeg = thumb.toJPEG(quality);
+    if (!jpeg || !jpeg.length) return null;
+    const size = thumb.getSize();
+    return {
+        dataUrl: 'data:image/jpeg;base64,' + jpeg.toString('base64'),
+        width: size.width || width,
+        height: size.height || height,
+        screenWidth: sw,
+        screenHeight: sh
+    };
+}
 
 // ---------------- Settings ----------------
 function readSettings() {
@@ -421,6 +451,7 @@ if (!gotLock) {
             settings: saved,
             save: () => writeSettingsFile(),
             userDataDir: app.getPath('userData'),
+            captureScreen: captureScreenFrame,
             log: function () { log.apply(null, arguments); }
         });
         agent.onState(() => { pushState(); });

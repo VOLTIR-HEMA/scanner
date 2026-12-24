@@ -24,7 +24,7 @@ test('all application scripts parse without syntax errors', () => {
             assert.doesNotThrow(() => new vm.Script(code, { filename: f + '#inline' + i }), f + ' inline script ' + i);
         });
     });
-    ['js/storage.js', 'js/transport.js', 'js/updater.js', 'main.js', 'preload.js', 'desktop.js', 'bridge/server.js', 'bridge/discover.js', 'bridge/firebase.js', 'bridge/keyboard.js', 'bridge/agent.js'].forEach(f => {
+    ['js/storage.js', 'js/transport.js', 'js/updater.js', 'js/remote.js', 'main.js', 'preload.js', 'desktop.js', 'bridge/server.js', 'bridge/discover.js', 'bridge/firebase.js', 'bridge/keyboard.js', 'bridge/remote.js', 'bridge/agent.js', 'tests/remote.test.js'].forEach(f => {
         assert.doesNotThrow(() => new vm.Script(read(f), { filename: f }), f);
     });
 });
@@ -114,6 +114,79 @@ test('mobile web UI: expired logout, idle camera, custom icons, keypad toggle, s
 
     // 7) Backup section removed completely from the mobile app
     assert.ok(!/backup/i.test(index), 'index.html must not contain backup UI or handlers');
+});
+
+test('v5 remote desktop: compact top smart scanner + live screen panel with touch mouse controls', () => {
+    const index = read('index.html');
+    // remote module is loaded locally (offline/self-contained)
+    assert.ok(index.includes('src="js/remote.js"'));
+
+    // Top camera strip is compact, always smart, and resets its scan box after a successful scan.
+    assert.ok(index.includes("let scannerMode = 'smart'"));
+    assert.ok(index.includes("JSStore.setItem('scannerMode', 'smart')"));
+    assert.ok(!index.includes('id="scan-mode-btn"'), 'fixed/smart toggle is removed: scanning is always smart');
+    assert.ok(index.includes('function resetSmartScanAfterSuccess()'));
+    assert.ok(index.includes('resetSmartScanAfterSuccess()'));
+
+    // Remote desktop panel sits directly below the top scan strip and above the result/keypad area.
+    const scannerPos = index.indexOf('<div class="scanner-section">');
+    const remotePos = index.indexOf('id="remote-panel"');
+    const resultPos = index.indexOf('<div class="result-container">');
+    assert.ok(scannerPos > 0 && remotePos > scannerPos && resultPos > remotePos, 'computer screen panel must be right below the scanner');
+    ['remote-viewport', 'remote-screen-img', 'remote-toggle-btn', 'remote-zoom-in', 'remote-zoom-out',
+        'remote-zoom-reset', 'remote-dot', 'remote-status-text', 'remote-placeholder-text', 'remote-zoom-badge'].forEach(id => {
+        assert.ok(index.includes('id="' + id + '"'), 'missing remote UI element: ' + id);
+    });
+    assert.ok(index.includes('onclick="toggleRemoteView()"'));
+    assert.ok(index.includes('onclick="remoteZoomStep('));
+    assert.ok(index.includes('onclick="remoteZoomReset()"'));
+    assert.ok(index.includes('JSTRemote.createClient'));
+    assert.ok(index.includes('JSTRemote.createGestureMachine'));
+    assert.ok(index.includes('JSTRemote.mapPointToScreen'));
+    assert.ok(index.includes('remoteClient.sendMove'));
+    assert.ok(index.includes('remoteClient.sendClick'));
+    assert.ok(index.includes('onFrame: (frame) => setRemoteImageFrame(frame)'));
+    assert.ok(index.includes('remoteViewOn'), 'viewer preference is stored');
+    assert.ok(index.includes('remoteWantedFlag && remoteCanView()'), 'remote view resumes when the app returns to the foreground');
+    assert.ok(index.includes('setPointerCapture'), 'multi-touch pointer events are captured on the screen view');
+    // Existing scanner/keypad controls remain present.
+    ['scanner-idle', 'focus-btn', 'layout-toggle', 'keypad-panel', 'keypad-side', 'dynamic-buttons'].forEach(id => {
+        assert.ok(index.includes('id="' + id + '"'), 'existing control removed: ' + id);
+    });
+
+    // Compact layout CSS: short camera strip and shortened keypad.
+    assert.ok(/#reader\s*\{[^}]*height:\s*150px/s.test(index));
+    assert.ok(/\.scanner-idle\s*\{[^}]*height:\s*150px/s.test(index));
+    assert.ok(/\.smart-scan-overlay\s*\{[^}]*height:\s*150px/s.test(index));
+    assert.ok(/\.remote-viewport\s*\{[^}]*touch-action:\s*none/s.test(index));
+    assert.ok(/\.kp-num\s*\{[^}]*min-height:\s*42px/s.test(index));
+
+    const remoteSrc = read('js/remote.js');
+    assert.ok(remoteSrc.includes('createClient') && remoteSrc.includes('createGestureMachine') && remoteSrc.includes('zoomViewAt'));
+    const urls = remoteSrc.match(/https?:\/\/[^\s'"`)]+/g) || [];
+    assert.ok(urls.every(u => u.startsWith('https://just-scan-19ce1-default-rtdb.firebaseio.com')), 'remote.js must not reference external scripts/CDNs: ' + urls.join(', '));
+});
+
+test('desktop agent streams the screen and controls the mouse without native modules', () => {
+    const main = read('main.js');
+    assert.ok(main.includes('desktopCapturer'));
+    assert.ok(main.includes('async function captureScreenFrame('));
+    assert.ok(main.includes('thumbnailSize'));
+    assert.ok(main.includes('toJPEG'));
+    assert.ok(main.includes('captureScreen: captureScreenFrame'));
+    const agent = read('bridge/agent.js');
+    assert.ok(agent.includes("require('./remote')"));
+    assert.ok(agent.includes('remoteMod.createRemoteController'));
+    assert.ok(agent.includes('remoteMod.createRemoteWatcher'));
+    assert.ok(agent.includes('remote: remoteEnabled'));
+    const remoteSrc = read('bridge/remote.js');
+    assert.ok(remoteSrc.includes('createRemoteController') && remoteSrc.includes('createMouseSink') && remoteSrc.includes('createRemoteWatcher'));
+    assert.ok(fs.existsSync(path.join(ROOT, 'bridge', 'mouse-helper.ps1')));
+    assert.ok(!remoteSrc.includes('robotjs') && !remoteSrc.includes('nut-js'), 'mouse control uses the built-in SendInput helper, not native modules');
+    const pkg = JSON.parse(read('package.json'));
+    assert.equal(pkg.build.npmRebuild, false, 'npmRebuild stays false');
+    assert.ok(pkg.build.files.includes('bridge/**/*'));
+    assert.ok(!pkg.build.files.includes('tests/**/*'));
 });
 
 test('admin page tolerates malformed / partial user records without crashing', async () => {

@@ -35,7 +35,7 @@ jobs:
           node-version: 22
       - run: npm ci --omit=optional || npm install
       - run: npm test
-      - run: node --check main.js && node --check preload.js && node --check desktop.js && node --check bridge/server.js && node --check bridge/agent.js && node --check bridge/firebase.js && node --check bridge/keyboard.js
+      - run: node --check main.js && node --check preload.js && node --check desktop.js && node --check bridge/server.js && node --check bridge/agent.js && node --check bridge/firebase.js && node --check bridge/keyboard.js && node --check bridge/remote.js && node --check js/remote.js
 
   build-windows:
     needs: test

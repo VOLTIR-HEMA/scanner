@@ -1,4 +1,4 @@
-# Just Scan v4.4.0 — desktop background agent (Just Scan Control)
+# Just Scan v5.0.0 — desktop background agent (Just Scan Control)
 
 The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
 with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
@@ -8,18 +8,29 @@ types received commands into the active PC application. Clicking the tray icon s
 The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
 it is **not shipped inside the desktop installer** anymore.
 
-Mobile web app v4.4.0 UI updates:
+Mobile web app v5.0.0 updates:
+- **Remote desktop** (`js/remote.js`, `bridge/remote.js`): a live view of the PC screen appears directly below
+  the scanner. On the PC, Electron's `desktopCapturer` grabs the primary screen as JPEG frames while the phone
+  heartbeats on `/desktop/<phone>/remote/request`; frames are published on `/desktop/<phone>/screen.json`
+  and viewed over Firebase SSE (with polling fallback). Touch gestures: drag inside the screen = move the mouse
+  cursor, single tap = left click, double tap = double click, two-finger tap = right click, two-finger drag = pan
+  when zoomed, pinch = zoom. Zoom buttons (+, −, reset) and a zoom badge are in the panel header. The PC drives
+  the mouse through a hidden PowerShell/Win32 `SendInput` helper (`bridge/mouse-helper.ps1`) — no native modules.
+  Viewing stops automatically when the page is hidden/closed or the heartbeat stops.
+- **Always-smart compact scanner**: the camera is now a short strip at the very top and always runs in smart
+  mode (no fixed/smart toggle). It auto-tracks detected barcodes, resets its scan box after a successful scan,
+  then resumes tracking automatically. Focus button, custom buttons and the keypad (decimal + 4 side buttons)
+  stay usable below the remote panel.
 - Keypad: the third side button is now **إرسال** (sends the typed number without Enter), plus a 4th customizable
   side button below it (default **عودة** / `esc`, editable name/command/color in Settings), and a decimal point
   button (`.`) beside `0` on the numeric keypad. Old stored 3-button keypad configurations migrate automatically.
-- Camera: floating **تركيز** button inside the big camera frame triggers camera refocus (single-shot / continuous
-  if supported), and the **ثابت / ذكي** button switches between the fixed inner scan box and the smart full-frame
-  mode. In smart mode the scan box auto-tracks detected barcodes when native `BarcodeDetector` is available and
+- Camera: floating **تركيز** button inside the camera strip triggers camera refocus (single-shot / continuous
+  if supported). The scan box auto-tracks detected barcodes when native `BarcodeDetector` is available and
   otherwise scans the whole camera frame; continuous autofocus is applied on start when supported.
 - Self-refresh guard: if GitHub Pages / the Android WebView serves an older cached copy, the page checks the
   latest `APP_VERSION` / `ADMIN_VERSION` in the background and reloads once from the network.
 - Settings tabs use the custom inline-SVG chevron instead of text arrows, and labels/version numbers render cleanly in RTL.
-- Admin page shows the deployed page version (`4.4.0`) and refreshes stale cached copies the same way.
+- Admin page shows the deployed page version (`5.0.0`) and refreshes stale cached copies the same way.
 - Expired-subscription screen now has a **تسجيل الخروج** button.
 - Camera automatically pauses into a stable idle state after 60s without activity (or when the page is hidden),
   and resumes with the **تشغيل** button without reopening the app.
@@ -46,7 +57,7 @@ Connection methods (toggleable in the popup, stored per PC):
 
 | Method | How it works |
 | --- | --- |
-| إنترنت (Firebase) | PC listens on `/desktop/<phone>/commands.json` via RTDB REST SSE (auto-reconnect) and executes commands; publishes presence at `/desktop/<phone>/status.json` every ~25s. |
+| إنترنت (Firebase) | PC listens on `/desktop/<phone>/commands.json` via RTDB REST SSE (auto-reconnect) and executes commands; publishes presence at `/desktop/<phone>/status.json` every ~25s. When the phone enables remote viewing it also streams screen frames and listens on `/desktop/<phone>/remote` for input. |
 | شبكة محلية (LAN) | Embedded Just Scan Bridge (WebSocket + mDNS `_justscan._tcp`, port `8765`, optional token) using the same `bridge/server.js`. |
 | بلوتوث | Paired Bluetooth SPP / serial COM port via optional `serialport` (auto-picks a Bluetooth port when auto-discovery is on; manual COM port dropdown otherwise). Reads newline-delimited messages. |
 | اكتشاف تلقائي | Advertises mDNS, scans for other bridges, auto-selects a Bluetooth COM port, and publishes LAN URLs in Firebase so the phone can prefer a direct local link. |
@@ -59,7 +70,7 @@ legacy-compatible: `12345_ent` → text + Enter, `enter` / `f8` / `esc` / `win` 
 ```bash
 npm install          # Node 22+ (serialport is optional)
 npm start            # run desktop agent in dev
-npm test             # unit + static + bridge + agent tests (32 tests)
+npm test             # unit + static + bridge + agent + remote tests
 npm run pack         # unpacked build -> dist/win-unpacked
 npm run dist         # Windows installer -> dist/Just-Scan-Setup-<version>.exe (+ latest.yml)
 ```
@@ -81,6 +92,11 @@ replies `{type:"welcome"}`, `{type:"ack",id,ok}`, `{type:"error"}`. `GET /health
 - `/desktop/<phone>/commands/<key>`: phone posts `{message, ts, id}`; PC processes fresh commands (older than
   ~2 min or duplicates are deleted without executing) and deletes each handled command.
 - `/desktop/<phone>/status`: PC presence `{online, lastSeen, version, device, channels, lan:{port,urls}}`.
+- `/desktop/<phone>/remote/request`: phone → PC viewer heartbeat `{on, ts, w, fps, q, sid}` (`on:false` stops streaming).
+- `/desktop/<phone>/remote/input`: phone → PC mouse input `{sid, seq, t, u, v, ts}`, `t` = `move|left|double|right`,
+  `u`/`v` normalized 0..1. The PC applies each `(sid, seq)` once.
+- `/desktop/<phone>/screen.json`: PC → phone latest frame `{v, ts, w, h, sw, sh, jpg}` (`jpg` is a JPEG data URL).
+- `/desktop/<phone>/remoteStatus.json`: PC → phone viewer status `{active, ts, version, reason, w, fps, q, lastFrame, error}`.
 
 ## 3. Mobile web app transports (`js/transport.js`)
 
@@ -113,7 +129,7 @@ Settings → **النقل والاتصال**:
 - CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
   installer + `latest.yml` to GitHub Releases.
 - Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
-  `VERSION` in `bridge/server.js`, commit, then `git tag v4.4.0 && git push origin v4.4.0`.
+  `VERSION` in `bridge/server.js`, commit, then `git tag v5.0.0 && git push origin v5.0.0`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
 - `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and

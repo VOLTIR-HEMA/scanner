@@ -1,7 +1,7 @@
 {
   "name": "just-scan",
   "productName": "Just Scan",
-  "version": "4.4.0",
+  "version": "5.0.0",
   "description": "Just Scan Control - Windows background agent that receives barcode commands from the Just Scan mobile app over Firebase, LAN, Bluetooth or auto-discovery",
   "main": "main.js",
   "author": "VoltiR",
@@ -11,8 +11,8 @@
     "start": "electron .",
     "bridge": "node bridge/server.js",
     "discover": "node bridge/discover.js",
-    "test": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js tests/agent.test.js",
-    "check": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js tests/agent.test.js",
+    "test": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js tests/agent.test.js tests/remote.test.js",
+    "check": "node --test tests/storage.test.js tests/transport.test.js tests/static.test.js tests/agent.test.js tests/remote.test.js",
     "pack": "electron-builder --win --dir",
     "dist": "electron-builder --win"
   },
