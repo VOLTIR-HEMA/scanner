@@ -1,4 +1,4 @@
-# Just Scan v5.0.0 — desktop background agent (Just Scan Control)
+# Just Scan v5.1.0 — desktop background agent (Just Scan Control)
 
 The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
 with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
@@ -8,35 +8,42 @@ types received commands into the active PC application. Clicking the tray icon s
 The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
 it is **not shipped inside the desktop installer** anymore.
 
-Mobile web app v5.0.0 updates:
-- **Remote desktop** (`js/remote.js`, `bridge/remote.js`): a live view of the PC screen appears directly below
-  the scanner. On the PC, Electron's `desktopCapturer` grabs the primary screen as JPEG frames while the phone
-  heartbeats on `/desktop/<phone>/remote/request`; frames are published on `/desktop/<phone>/screen.json`
-  and viewed over Firebase SSE (with polling fallback). Touch gestures: drag inside the screen = move the mouse
-  cursor, single tap = left click, double tap = double click, two-finger tap = right click, two-finger drag = pan
-  when zoomed, pinch = zoom. Zoom buttons (+, −, reset) and a zoom badge are in the panel header. The PC drives
-  the mouse through a hidden PowerShell/Win32 `SendInput` helper (`bridge/mouse-helper.ps1`) — no native modules.
-  Viewing stops automatically when the page is hidden/closed or the heartbeat stops.
-- **Always-smart compact scanner**: the camera is now a short strip at the very top and always runs in smart
-  mode (no fixed/smart toggle). It auto-tracks detected barcodes, resets its scan box after a successful scan,
-  then resumes tracking automatically. Focus button, custom buttons and the keypad (decimal + 4 side buttons)
-  stay usable below the remote panel.
+Mobile web app v5.1.0 updates:
+- **Remote control mode** (`js/remote.js`, `bridge/remote.js`): the app stays in its normal layout by default.
+  The computer-screen button in the header (beside the **Just Scan** logo) turns remote control mode on/off.
+  Only while it is on: the camera becomes a short strip at the top, the live PC screen panel appears directly
+  below the scanner, and the screen view resumes automatically when the app returns to the foreground. Turning
+  it off sends `on:false`, stops streaming and restores the normal layout. On the PC, Electron's
+  `desktopCapturer` grabs the primary screen as JPEG frames while the phone heartbeats on
+  `/desktop/<phone>/remote/request`; frames are published on `/desktop/<phone>/screen.json` and viewed over
+  Firebase SSE (with polling fallback). Touch gestures: drag inside the screen = move the mouse cursor, single
+  tap = left click, double tap = double click, two-finger tap = right click, two-finger drag = pan when zoomed,
+  pinch = zoom. Zoom buttons (+, −, reset) and a zoom badge are in the panel header. The PC drives the mouse
+  through a hidden PowerShell/Win32 `SendInput` helper (`bridge/mouse-helper.ps1`) — no native modules.
+  **Requires the updated desktop agent (v5.1.0)** — older agents (4.3.0 and below) do not watch the remote subtree.
+- **Scanner**: the fixed/smart toggle is back next to **تركيز**; smart mode auto-tracks detected barcodes and
+  resets the scan box after a successful scan, then resumes tracking. The normal camera frame is 250px high;
+  it shrinks to 150px only in remote control mode. Focus button, custom buttons and the keypad (decimal + 4 side
+  buttons) stay usable in both layouts.
+- **Status + result strip**: moved inside the camera frame as a transparent overlay at its bottom (no separate
+  card between the scanner/screen and the buttons). The keypad toggle now sits beside **فواتير المبيعات** and
+  **فواتير المشتريات**.
 - Keypad: the third side button is now **إرسال** (sends the typed number without Enter), plus a 4th customizable
   side button below it (default **عودة** / `esc`, editable name/command/color in Settings), and a decimal point
   button (`.`) beside `0` on the numeric keypad. Old stored 3-button keypad configurations migrate automatically.
-- Camera: floating **تركيز** button inside the camera strip triggers camera refocus (single-shot / continuous
+- Camera: floating **تركيز** button inside the camera frame triggers camera refocus (single-shot / continuous
   if supported). The scan box auto-tracks detected barcodes when native `BarcodeDetector` is available and
   otherwise scans the whole camera frame; continuous autofocus is applied on start when supported.
 - Self-refresh guard: if GitHub Pages / the Android WebView serves an older cached copy, the page checks the
   latest `APP_VERSION` / `ADMIN_VERSION` in the background and reloads once from the network.
 - Settings tabs use the custom inline-SVG chevron instead of text arrows, and labels/version numbers render cleanly in RTL.
-- Admin page shows the deployed page version (`5.0.0`) and refreshes stale cached copies the same way.
+- Admin page shows the deployed page version (`5.1.0`) and refreshes stale cached copies the same way.
 - Expired-subscription screen now has a **تسجيل الخروج** button.
 - Camera automatically pauses into a stable idle state after 60s without activity (or when the page is hidden),
   and resumes with the **تشغيل** button without reopening the app.
 - Custom inline-SVG icon set replaces the emoji toolbar icons.
-- The status box has a toggle (**أرقام / أزرار**) that swaps the custom buttons grid with a 9-grid numeric keypad
-  (0–9) plus configurable side keys (Enter / حذف / عودة, editable in Settings → تخصيص الأزرار).
+- The keypad toggle beside the invoice buttons (**أرقام / أزرار**) swaps the custom buttons grid with a 9-grid
+  numeric keypad (0–9) plus configurable side keys (Enter / حذف / إرسال / عودة, editable in Settings → تخصيص الأزرار).
 - Keypad digits only fill the local buffer; nothing is sent until **Enter** is pressed manually.
 - Login/signup asks for phone + password only; the local backup section was removed (cloud when online, local when offline).
 
@@ -129,7 +136,7 @@ Settings → **النقل والاتصال**:
 - CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
   installer + `latest.yml` to GitHub Releases.
 - Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
-  `VERSION` in `bridge/server.js`, commit, then `git tag v5.0.0 && git push origin v5.0.0`.
+  `VERSION` in `bridge/server.js`, commit, then `git tag v5.1.0 && git push origin v5.1.0`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
 - `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and

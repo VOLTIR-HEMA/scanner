@@ -116,28 +116,48 @@ test('mobile web UI: expired logout, idle camera, custom icons, keypad toggle, s
     assert.ok(!/backup/i.test(index), 'index.html must not contain backup UI or handlers');
 });
 
-test('v5 remote desktop: compact top smart scanner + live screen panel with touch mouse controls', () => {
+test('v5.1 remote control mode: normal app by default, computer-screen button in header, compact layout only in remote mode', () => {
     const index = read('index.html');
     // remote module is loaded locally (offline/self-contained)
     assert.ok(index.includes('src="js/remote.js"'));
 
-    // Top camera strip is compact, always smart, and resets its scan box after a successful scan.
-    assert.ok(index.includes("let scannerMode = 'smart'"));
-    assert.ok(index.includes("JSStore.setItem('scannerMode', 'smart')"));
-    assert.ok(!index.includes('id="scan-mode-btn"'), 'fixed/smart toggle is removed: scanning is always smart');
-    assert.ok(index.includes('function resetSmartScanAfterSuccess()'));
+    // 1) Scanner smart/fixed toggle is restored; mode is loaded from storage again.
+    assert.ok(index.includes("let scannerMode = (JSStore.getItem('scannerMode') === 'smart') ? 'smart' : 'fixed';"));
+    assert.ok(index.includes('id="scan-mode-btn"'));
+    assert.ok(index.includes('onclick="toggleScannerMode()"'));
+    const toggleModeFn = index.slice(index.indexOf('async function toggleScannerMode()'), index.indexOf('function resetSmartScanAfterSuccess()'));
+    assert.ok(toggleModeFn.includes("scannerMode = (scannerMode === 'smart') ? 'fixed' : 'smart'"));
+    assert.ok(toggleModeFn.includes("JSStore.setItem('scannerMode', scannerMode)"));
+    assert.ok(toggleModeFn.includes('pauseScanner()') && toggleModeFn.includes('startSmartScanner(currentCameraMode)'));
+    assert.ok(index.includes('function resetSmartScanAfterSuccess()'), 'scan box still resets after a successful scan');
     assert.ok(index.includes('resetSmartScanAfterSuccess()'));
+    assert.ok(index.includes("box.removeAttribute('style')"), 'smart box reset uses CSS default size for the current layout');
 
-    // Remote desktop panel sits directly below the top scan strip and above the result/keypad area.
+    // 2) Computer-screen on/off button lives in the header action buttons beside the logo.
+    const header = index.slice(index.indexOf('<div class="top-bar">'), index.indexOf('<div class="scanner-section">'));
+    assert.ok(header.includes('id="remote-mode-btn"'), 'remote mode button must be in the top bar');
+    assert.ok(header.includes('onclick="toggleRemoteMode()"'));
+    assert.ok(header.includes('href="#i-desktop"'));
+    assert.ok(index.indexOf('id="remote-mode-btn"') < index.indexOf('<div class="scanner-section">') && index.indexOf('id="remote-mode-btn"') > index.indexOf('class="action-btns"'));
+    assert.ok(!index.includes('id="remote-toggle-btn"') && !index.includes('toggleRemoteView'), 'old in-panel toggle is removed');
+    assert.ok(index.includes('function toggleRemoteMode()'));
+    assert.ok(index.includes('remoteModeOn = false;'), 'remote mode is off by default (no auto-start)');
+    assert.ok(index.includes("JSStore.getItem('remoteModeOn') === '1'"), 'remote mode preference is restored');
+    assert.ok(index.includes("JSStore.setItem('remoteModeOn', '1')") && index.includes("JSStore.setItem('remoteModeOn', '0')"));
+    assert.ok(index.includes("document.body.classList.toggle('remote-mode', remoteModeOn)"));
+    assert.ok(index.includes('if (remoteModeOn && remoteCanView()) startRemoteViewing();'), 'remote view resumes when the app returns to the foreground in remote mode');
+
+    // 3) Remote panel renders right below the scanner (and above the invoice row), hidden unless remote mode is on.
     const scannerPos = index.indexOf('<div class="scanner-section">');
     const remotePos = index.indexOf('id="remote-panel"');
-    const resultPos = index.indexOf('<div class="result-container">');
-    assert.ok(scannerPos > 0 && remotePos > scannerPos && resultPos > remotePos, 'computer screen panel must be right below the scanner');
-    ['remote-viewport', 'remote-screen-img', 'remote-toggle-btn', 'remote-zoom-in', 'remote-zoom-out',
+    const billPos = index.indexOf('class="bill-actions-row"');
+    assert.ok(scannerPos > 0 && remotePos > scannerPos && billPos > remotePos, 'computer screen panel must be right below the scanner');
+    assert.ok(/\.remote-panel\s*\{[^}]*display:\s*none/s.test(index));
+    assert.ok(/body\.remote-mode \.remote-panel\s*\{[^}]*display:\s*block/s.test(index));
+    ['remote-viewport', 'remote-screen-img', 'remote-zoom-in', 'remote-zoom-out',
         'remote-zoom-reset', 'remote-dot', 'remote-status-text', 'remote-placeholder-text', 'remote-zoom-badge'].forEach(id => {
         assert.ok(index.includes('id="' + id + '"'), 'missing remote UI element: ' + id);
     });
-    assert.ok(index.includes('onclick="toggleRemoteView()"'));
     assert.ok(index.includes('onclick="remoteZoomStep('));
     assert.ok(index.includes('onclick="remoteZoomReset()"'));
     assert.ok(index.includes('JSTRemote.createClient'));
@@ -146,20 +166,37 @@ test('v5 remote desktop: compact top smart scanner + live screen panel with touc
     assert.ok(index.includes('remoteClient.sendMove'));
     assert.ok(index.includes('remoteClient.sendClick'));
     assert.ok(index.includes('onFrame: (frame) => setRemoteImageFrame(frame)'));
-    assert.ok(index.includes('remoteViewOn'), 'viewer preference is stored');
-    assert.ok(index.includes('remoteWantedFlag && remoteCanView()'), 'remote view resumes when the app returns to the foreground');
     assert.ok(index.includes('setPointerCapture'), 'multi-touch pointer events are captured on the screen view');
+
+    // 4) Status + result strip moved inside the camera frame (transparent overlay at its bottom); old card removed.
+    assert.ok(!index.includes('<div class="result-container">'), 'status card between scanner and buttons is removed');
+    const overlayPos = index.indexOf('id="scanner-status-overlay"');
+    assert.ok(overlayPos > scannerPos && overlayPos < remotePos, 'status overlay must live inside the scanner shell');
+    const overlayHtml = index.slice(overlayPos, index.indexOf('</div>\n        </div>\n    </div>', overlayPos));
+    assert.ok(overlayHtml.includes('id="connection-status"') && overlayHtml.includes('id="result-text"'));
+    assert.ok(/\.scanner-status-overlay\s*\{[^}]*position:\s*absolute[^}]*bottom:/s.test(index));
+    assert.ok(/\.scanner-status-overlay\s*\{[^}]*background:\s*transparent/s.test(index));
+
+    // 5) Keypad toggle button moved next to the sales/purchases invoice buttons.
+    const billRow = index.slice(billPos, index.indexOf('<div id="dynamic-buttons"'));
+    assert.ok(billRow.includes('id="bill-mode-btn"') && billRow.includes('id="pro-bill-mode-btn"') && billRow.includes('id="layout-toggle"'));
+    assert.ok(billRow.includes('onclick="toggleKeypadMode()"'));
+    assert.ok(index.indexOf('id="layout-toggle"') < index.indexOf('id="keypad-panel"'));
     // Existing scanner/keypad controls remain present.
-    ['scanner-idle', 'focus-btn', 'layout-toggle', 'keypad-panel', 'keypad-side', 'dynamic-buttons'].forEach(id => {
+    ['scanner-idle', 'focus-btn', 'keypad-panel', 'keypad-side', 'dynamic-buttons'].forEach(id => {
         assert.ok(index.includes('id="' + id + '"'), 'existing control removed: ' + id);
     });
+    assert.ok(index.includes('id="scanner-controls"') && index.indexOf('id="focus-btn"') < index.indexOf('id="scan-mode-btn"'));
 
-    // Compact layout CSS: short camera strip and shortened keypad.
-    assert.ok(/#reader\s*\{[^}]*height:\s*150px/s.test(index));
-    assert.ok(/\.scanner-idle\s*\{[^}]*height:\s*150px/s.test(index));
-    assert.ok(/\.smart-scan-overlay\s*\{[^}]*height:\s*150px/s.test(index));
+    // 6) Normal layout keeps original camera/keypad sizes; compact overrides are scoped to body.remote-mode.
+    assert.ok(/#reader\s*\{[^}]*height:\s*250px/s.test(index), 'normal camera stays 250px high');
+    assert.ok(/\.smart-scan-overlay\s*\{[^}]*height:\s*250px/s.test(index));
+    assert.ok(/\.kp-num\s*\{[^}]*min-height:\s*48px/s.test(index));
+    assert.ok(/body\.remote-mode #reader\s*\{[^}]*height:\s*150px/s.test(index));
+    assert.ok(/body\.remote-mode \.scanner-idle\s*\{[^}]*height:\s*150px/s.test(index));
+    assert.ok(/body\.remote-mode \.smart-scan-overlay\s*\{[^}]*height:\s*150px/s.test(index));
+    assert.ok(/body\.remote-mode \.kp-num\s*\{[^}]*min-height:\s*42px/s.test(index));
     assert.ok(/\.remote-viewport\s*\{[^}]*touch-action:\s*none/s.test(index));
-    assert.ok(/\.kp-num\s*\{[^}]*min-height:\s*42px/s.test(index));
 
     const remoteSrc = read('js/remote.js');
     assert.ok(remoteSrc.includes('createClient') && remoteSrc.includes('createGestureMachine') && remoteSrc.includes('zoomViewAt'));
