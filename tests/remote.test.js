@@ -379,6 +379,7 @@ test('mobile remote client requests frames, streams SSE frames and sends mouse i
         assert.equal(client.sendClick(0.5, 0.6, 'left'), true);
         assert.equal(client.sendClick(0.5, 0.6, 'bogus'), true);
         assert.equal(client.sendMove('x', 0.5), false);
+        await wait(0); // let the serialized input queue drain (one PATCH in flight at a time)
         const inputs = requests.filter(r => r.url === 'https://fb.test/desktop/0100/remote/input.json');
         assert.equal(inputs.length, 5);
         assert.deepEqual(inputs.map(r => r.body.seq), [1, 2, 3, 4, 5]);
@@ -422,6 +423,75 @@ test('mobile remote client requests frames, streams SSE frames and sends mouse i
         // cannot start viewing without a phone
         const noPhone = mobileRemote.createClient({ rootUrl: 'https://fb.test', getPhone: () => null, fetchImpl, EventSourceImpl: FakeES });
         assert.equal(noPhone.startViewing(), false);
+    } finally {
+        client.destroy();
+        await wait(10);
+    }
+});
+
+test('mobile remote input keeps one PATCH in flight, coalesces drag moves and never drops clicks', async () => {
+    FakeES.instances = [];
+    const requests = [];
+    const pending = [];
+    const fetchImpl = (url, init) => {
+        const rec = { url: String(url), method: (init && init.method) || 'GET', body: init && init.body ? JSON.parse(init.body) : undefined, keepalive: !!(init && init.keepalive) };
+        requests.push(rec);
+        if (rec.url.indexOf('/remote/input.json') >= 0) return new Promise((resolve) => pending.push(resolve));
+        return Promise.resolve({ ok: true, status: 200, json: async () => null });
+    };
+    const client = mobileRemote.createClient({ rootUrl: 'https://fb.test', getPhone: () => '0100', fetchImpl, EventSourceImpl: FakeES, now: () => 2000 });
+    const inputReqs = () => requests.filter(r => r.url.endsWith('/input.json'));
+    try {
+        assert.equal(client.startViewing(), true);
+        assert.equal(client.sendMove(0.1, 0.1), true);
+        assert.equal(inputReqs().length, 1, 'the first move is sent immediately');
+        // While the first move is in flight, queue several drag moves plus a tap.
+        client.sendMove(0.2, 0.2);
+        client.sendMove(0.3, 0.3);
+        client.sendMove(0.4, 0.4);
+        client.sendClick(0.6, 0.7, 'left');
+        assert.equal(inputReqs().length, 1, 'no PATCH flood while one move is in flight');
+        pending.shift()({ ok: true, status: 200 });
+        await wait(0);
+        assert.equal(inputReqs().length, 2);
+        assert.equal(inputReqs()[1].body.t, 'left', 'queued moves before a tap are redundant and dropped');
+        assert.equal(inputReqs()[1].body.u, 0.6);
+        assert.equal(inputReqs()[1].body.v, 0.7);
+        assert.equal(inputReqs()[1].body.seq, inputReqs()[0].body.seq + 1);
+
+        // Drag moves while a click is in flight, then another click: both clicks are kept in order.
+        client.sendMove(0.05, 0.05);
+        client.sendMove(0.06, 0.06);
+        client.sendClick(0.8, 0.9, 'right');
+        pending.shift()({ ok: true, status: 200 });
+        await wait(0);
+        const afterClicks = inputReqs().slice(2);
+        assert.deepEqual(afterClicks.map(r => r.body.t), ['right']);
+        assert.equal(afterClicks[0].body.u, 0.8);
+        assert.equal(afterClicks[0].body.v, 0.9);
+
+        // Pure drag (no click): pending moves coalesce down to the newest position.
+        pending.shift()({ ok: true, status: 200 });
+        await wait(0);
+        client.sendMove(0.11, 0.11);
+        client.sendMove(0.12, 0.12);
+        client.sendMove(0.13, 0.13);
+        client.sendMove(0.14, 0.14);
+        assert.equal(inputReqs().length, 4);
+        pending.shift()({ ok: true, status: 200 });
+        await wait(0);
+        const tail = inputReqs().slice(-2);
+        assert.equal(tail[1].body.t, 'move');
+        assert.equal(tail[1].body.u, 0.14);
+        assert.equal(tail[1].body.v, 0.14);
+        assert.deepEqual(inputReqs().map(r => r.body.seq), inputReqs().map((r, i) => i + 1), 'seq is strictly increasing');
+
+        // After the viewer leaves, input is no longer accepted.
+        client.stopViewing();
+        assert.equal(client.sendMove(0.5, 0.5), false);
+        pending.shift()({ ok: true, status: 200 });
+        await wait(0);
+        assert.equal(inputReqs().length, 5, 'no input PATCH is sent after stopViewing');
     } finally {
         client.destroy();
         await wait(10);

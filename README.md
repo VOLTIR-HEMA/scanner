@@ -27,6 +27,8 @@ Mobile web app v5.2.0 updates:
   is 8. Every frame carries the real PC cursor position (`cursor: {u,v}`) and the phone draws a crisp pointer
   overlay that follows the finger instantly while dragging; the PowerShell mouse helper is pre-warmed when the
   agent starts, drag updates are throttled at 20 ms and single-tap click delay is 160 ms instead of 260 ms.
+  Mouse input is sent with a single PATCH in flight at a time: drag moves coalesce to the newest position and
+  taps are never dropped, so over slow mobile links a click no longer waits behind a backlog of stale moves.
 - **Scanner**: the fixed/smart toggle is back next to **تركيز**; smart mode auto-tracks detected barcodes and
   resets the scan box after a successful scan, then resumes tracking. The normal camera frame is 250px high;
   it shrinks to 150px only in remote control mode. Focus button, custom buttons and the keypad (decimal + 4 side

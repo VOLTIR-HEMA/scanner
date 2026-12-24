@@ -25,6 +25,7 @@
     const MOVE_THROTTLE_MS = 20;
     const SINGLE_DELAY_MS = 160;
     const DOUBLE_WINDOW_MS = 320;
+    const INPUT_TIMEOUT_MS = 1500;
     const TAP_MAX_MS = 450;
     const TAP_MAX_MOVE = 12;
     const DOUBLE_MAX_DIST = 38;
@@ -164,6 +165,9 @@
         let sessionId = newSid(now);
         let lastFrameAt = 0;
         let lastFrameTs = 0;
+        let inputQueue = [];
+        let inputInFlight = false;
+        let inputToken = 0;
         let statusState = 'idle';
         let statusDetail = '';
 
@@ -305,29 +309,70 @@
                 if (p && typeof p.catch === 'function') p.catch(() => {});
             } catch (e) { /* ignore */ }
         }
-        function sendInput(t, u, v) {
-            if (!viewing) return false;
+        // Input transport: one PATCH in flight at a time; drag moves coalesce to the newest position
+        // and clicks are never dropped. This keeps the PC queue short over slow mobile links so a tap
+        // is not stuck behind dozens of stale move requests.
+        function pumpInput() {
+            if (inputInFlight || !viewing || !inputQueue.length) return;
             const phone = getPhone();
-            if (!phone || !fetchImpl) return false;
-            const uu = Number(u), vv = Number(v);
-            if (!Number.isFinite(uu) || !Number.isFinite(vv)) return false;
+            if (!phone || !fetchImpl) { inputQueue = []; return; }
+            const item = inputQueue.shift();
             seq++;
             const body = JSON.stringify({
-                sid: sessionId, seq, t,
-                u: Math.round(Math.max(0, Math.min(1, uu)) * 10000) / 10000,
-                v: Math.round(Math.max(0, Math.min(1, vv)) * 10000) / 10000,
-                ts: now()
+                sid: sessionId, seq, t: item.t, u: item.u, v: item.v, ts: now()
             });
+            inputInFlight = true;
+            const token = inputToken;
+            let released = false;
+            let timeout = null;
+            const release = () => {
+                if (released) return;
+                released = true;
+                if (timeout !== null) { clearTimeout(timeout); timeout = null; }
+                if (token !== inputToken) return;
+                inputInFlight = false;
+                pumpInput();
+            };
+            let p;
             try {
-                const p = fetchImpl(remoteInputUrl(rootUrl, phone), {
+                p = fetchImpl(remoteInputUrl(rootUrl, phone), {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body,
                     cache: 'no-store',
                     keepalive: true
                 });
-                if (p && typeof p.catch === 'function') p.catch(() => {});
-            } catch (e) { /* ignore */ }
+            } catch (e) { p = null; }
+            if (p && typeof p.then === 'function') {
+                p.then(release, release);
+                timeout = setTimeout(release, INPUT_TIMEOUT_MS);
+            } else {
+                release();
+            }
+        }
+        function sendInput(t, u, v) {
+            if (!viewing) return false;
+            const phone = getPhone();
+            if (!phone || !fetchImpl) return false;
+            const uu = Number(u), vv = Number(v);
+            if (!Number.isFinite(uu) || !Number.isFinite(vv)) return false;
+            const kind = (t === 'move' || t === 'double' || t === 'right') ? t : 'left';
+            const item = {
+                t: kind,
+                u: Math.round(Math.max(0, Math.min(1, uu)) * 10000) / 10000,
+                v: Math.round(Math.max(0, Math.min(1, vv)) * 10000) / 10000
+            };
+            if (kind === 'move') {
+                const last = inputQueue[inputQueue.length - 1];
+                if (last && last.t === 'move') inputQueue[inputQueue.length - 1] = item;
+                else inputQueue.push(item);
+            } else {
+                // A click carries its own coordinates, so queued moves right before it are redundant.
+                while (inputQueue.length && inputQueue[inputQueue.length - 1].t === 'move') inputQueue.pop();
+                inputQueue.push(item);
+            }
+            if (inputQueue.length > 24) inputQueue = inputQueue.slice(-24);
+            pumpInput();
             return true;
         }
         function startViewing() {
@@ -337,6 +382,9 @@
             viewingPhone = phone;
             sessionId = newSid(now);
             seq = 0;
+            inputToken++;
+            inputQueue = [];
+            inputInFlight = false;
             lastFrameAt = 0;
             lastFrameTs = 0;
             openStream(phone);
@@ -349,6 +397,9 @@
             if (!viewing) return false;
             viewing = false;
             viewingPhone = '';
+            inputToken++;
+            inputQueue = [];
+            inputInFlight = false;
             if (heartbeatTimer !== null) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
             clearStaleTimer();
             closeStream();
