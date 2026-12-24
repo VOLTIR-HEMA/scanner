@@ -688,12 +688,34 @@ body.remote-mode .remote-panel { display: block; }
     font-size: 0.66rem; font-weight: 800; pointer-events: none; display: none;
 }
 .remote-viewport.zoomed .remote-zoom-badge { display: block; }
-.remote-status {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 10px 8px; font-size: 0.7rem; color: var(--text-dim);
+.remote-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.remote-scrollbar {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 28px; z-index: 7; display: none;
+    touch-action: none; cursor: ns-resize;
+    background: linear-gradient(to left, rgba(2,6,23,0.58), rgba(2,6,23,0.10));
+    border-left: 1px solid rgba(148,163,184,0.25);
 }
-.remote-status #remote-status-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.remote-hint { white-space: nowrap; flex: 0 0 auto; opacity: 0.85; }
+.remote-viewport.has-frame .remote-scrollbar { display: block; }
+.remote-scroll-thumb {
+    position: absolute; left: 6px; right: 6px; top: 0; height: 28%; min-height: 34px; border-radius: 999px;
+    background: rgba(226,232,240,0.78); border: 1px solid rgba(15,23,42,0.55); pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.5); will-change: top;
+}
+.remote-scrollbar.dragging .remote-scroll-thumb { background: #93c5fd; }
+.remote-click-row { display: flex; align-items: stretch; gap: 8px; padding: 7px 8px 8px; }
+.remote-click-btn {
+    flex: 1 1 0; height: 38px; border-radius: 11px; border: 1px solid rgba(148,163,184,0.35);
+    background: #111c33; color: #e2e8f0; font-family: inherit; font-size: 0.82rem; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+    -webkit-user-select: none; user-select: none; touch-action: manipulation;
+    transition: transform 0.08s, background 0.15s;
+}
+.remote-click-btn:active { transform: scale(0.96); }
+.remote-click-btn.left { background: rgba(37,99,235,0.30); border-color: rgba(96,165,250,0.6); color: #dbeafe; }
+.remote-click-btn.right { background: rgba(217,119,6,0.24); border-color: rgba(251,191,36,0.55); color: #fde68a; }
+.remote-click-btn.left:active { background: rgba(37,99,235,0.5); }
+.remote-click-btn.right:active { background: rgba(217,119,6,0.42); }
+.remote-click-btn:disabled { opacity: 0.42; pointer-events: none; }
 .remote-viewport.zoomed { cursor: grab; }
 
 /* Compact camera strip only in remote control mode; otherwise the normal app layout is kept */
@@ -909,7 +931,7 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
     <div id="welcome-screen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center;">
         <span class="brand-mark" style="width: 68px; height: 68px; border-radius: 20px; margin-bottom: 18px;"><svg class="ico" style="width: 40px; height: 40px;" aria-hidden="true"><use href="#i-brand"></use></svg></span>
         <h1 style="color: var(--primary); font-size: 3rem; margin-bottom: 0;">Just Scan</h1>
-        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v5.2.0 — Offline Edition</p>
+        <p style="color: var(--text-dim); margin-bottom: 40px;">Pro Dashboard v5.3.0 — Offline Edition</p>
         <button class="welcome-btn" onclick="document.getElementById('welcome-screen').style.display='none'; openSettings();" style="background: var(--primary); color: white; border: none; padding: 18px 42px; border-radius: 15px; font-weight: bold; font-size: 1.1rem; cursor: pointer;"><svg class="ico" aria-hidden="true"><use href="#i-login"></use></svg>بدء تسجيل الدخول</button>
     <div class="support-buttons-container" style="margin-top: 40px;">
     <a href="https://voltir-hema.github.io/Scan-Search/" target="_blank" class="btn-marketing"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg>موقعنا الرسمي</a>
@@ -970,7 +992,7 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
     <div class="remote-panel" id="remote-panel">
         <div class="remote-card">
             <div class="remote-head">
-                <div class="remote-title"><svg class="ico" aria-hidden="true"><use href="#i-desktop"></use></svg><span class="remote-dot" id="remote-dot"></span><span>شاشة الكمبيوتر</span></div>
+                <div class="remote-title"><svg class="ico" aria-hidden="true"><use href="#i-desktop"></use></svg><span class="remote-dot" id="remote-dot"></span><span>شاشة الكمبيوتر</span><span id="remote-status-text" class="remote-sr-only">الشاشة غير مفعّلة</span></div>
                 <div class="remote-actions">
                     <button type="button" class="remote-btn" id="remote-zoom-out" onclick="remoteZoomStep(-0.5)" aria-label="تصغير الشاشة" disabled>−</button>
                     <button type="button" class="remote-btn" id="remote-zoom-reset" onclick="remoteZoomReset()" aria-label="إعادة ضبط التكبير">1:1</button>
@@ -983,15 +1005,18 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 2.5 19 11.2l-6.8 1.6 3.6 7.4-2.8 1.3-3.6-7.4-4.9 4.1z" fill="#ffffff" stroke="#0b1220" stroke-width="1.6" stroke-linejoin="round"/></svg>
                 </div>
                 <div class="remote-zoom-badge" id="remote-zoom-badge">100%</div>
+                <div class="remote-scrollbar" id="remote-scrollbar" aria-label="شريط تمرير الشاشة">
+                    <div class="remote-scroll-thumb" id="remote-scroll-thumb"></div>
+                </div>
                 <div class="remote-placeholder" id="remote-placeholder">
                     <svg class="ico" aria-hidden="true"><use href="#i-desktop"></use></svg>
                     <span id="remote-placeholder-text">بانتظار بث الشاشة من الكمبيوتر...</span>
-                    <small>شغّل تطبيق الكمبيوتر المحدّث • إصبع: تحريك المؤشر • نقرة: يسار • نقرتان: يسار مزدوج • إصبعان: يمين / تكبير وتحريك</small>
+                    <small>شغّل تطبيق الكمبيوتر المحدّث • إصبع: اسحب لتحريك المؤشر • إصبعان: تكبير حول المؤشر / تحريك العرض • الشريط الجانبي: تمرير</small>
                 </div>
             </div>
-            <div class="remote-status">
-                <span id="remote-status-text">الشاشة غير مفعّلة</span>
-                <span class="remote-hint" id="remote-hint">اسحب للتحكم</span>
+            <div class="remote-click-row">
+                <button type="button" class="remote-click-btn right" id="remote-right-click" onclick="remoteSendClick('right')" disabled>كليك يمين</button>
+                <button type="button" class="remote-click-btn left" id="remote-left-click" onclick="remoteSendClick('left')" disabled>كليك شمال</button>
             </div>
         </div>
     </div>
@@ -1118,7 +1143,7 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
         <div id="transport-tab-content" class="settings-tab-content"></div>
 
         <button type="button" class="settings-tab-btn" onclick="toggleSettingsTab('update-tab-content')">
-            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (<span dir="ltr">v<span id="app-version-label">5.2.0</span></span>)</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+            <span class="tab-label"><svg class="ico" aria-hidden="true"><use href="#i-update"></use></svg> التحديثات (<span dir="ltr">v<span id="app-version-label">5.3.0</span></span>)</span> <span class="arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
         </button>
         <div id="update-tab-content" class="settings-tab-content">
             <div id="update-status" style="color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px;">اضغط للتحقق من وجود تحديث جديد.</div>
@@ -1156,7 +1181,7 @@ body.remote-mode .buttons-grid { margin-bottom: 50px; }
 </div>
     <script>
         /* ===== Just Scan offline-first runtime ===== */
-        const APP_VERSION = '5.2.0';
+        const APP_VERSION = '5.3.0';
         const JSStore = JSStorage.create({
             storage: (function () { try { return window.localStorage; } catch (e) { return null; } })(),
             indexedDB: window.indexedDB || null
@@ -1290,6 +1315,8 @@ let remoteModeOn = false;
 let remoteView = { zoom: 1, panX: 0, panY: 0 };
 let remoteCursor = { u: 0.5, v: 0.5 };
 let remoteCursorLocalAt = -1e9;
+const REMOTE_SCROLL_NOTCHES = 60; // full thumb travel equals 60 wheel notches
+let remoteScroll = { frac: 0, drag: null, thumbH: 0 };
 
 function remotePerfNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
 function getRemoteRootUrl() { return String(DB_URL).replace(/\/users\/?$/i, ''); }
@@ -1340,13 +1367,63 @@ function applyRemoteView() {
     if (out) out.disabled = remoteView.zoom <= 1.001;
     if (inn) inn.disabled = remoteView.zoom >= JSTRemote.MAX_ZOOM - 0.001;
     updateRemoteCursorOverlay();
+    updateRemoteScrollbar();
+    updateRemoteClickButtons();
+}
+function updateRemoteClickButtons() {
+    const on = remoteHasFrame() && !!remoteClient && typeof remoteClient.isViewing === 'function' && remoteClient.isViewing();
+    ['remote-left-click', 'remote-right-click'].forEach((id) => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = !on;
+    });
+}
+function remoteSendClick(kind) {
+    if (!remoteHasFrame() || !remoteClient || !remoteClient.isViewing()) return;
+    const k = kind === 'right' ? 'right' : 'left';
+    remoteClient.sendClick(remoteCursor.u, remoteCursor.v, k);
+    try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(10); } catch (e) { /* ignore */ }
+}
+function updateRemoteScrollbar() {
+    const vp = remoteViewportEl();
+    const sb = document.getElementById('remote-scrollbar');
+    const thumb = document.getElementById('remote-scroll-thumb');
+    if (!vp || !sb || !thumb) return;
+    const h = sb.clientHeight || vp.clientHeight || 0;
+    if (!h) return;
+    const thumbH = Math.max(34, Math.round(h * 0.28));
+    remoteScroll.thumbH = thumbH;
+    const maxTop = Math.max(0, h - thumbH);
+    thumb.style.height = thumbH + 'px';
+    thumb.style.top = Math.round(remoteScroll.frac * maxTop) + 'px';
+}
+// Move the scrollbar thumb to a fraction (0..1). When dragging, convert the travel into PC wheel notches.
+function remoteScrollSetFrac(frac) {
+    const f = Math.max(0, Math.min(1, frac));
+    const delta = f - remoteScroll.frac;
+    remoteScroll.frac = f;
+    updateRemoteScrollbar();
+    const d = remoteScroll.drag;
+    if (!d || !delta) return;
+    d.acc += -delta * REMOTE_SCROLL_NOTCHES; // thumb up = wheel up (positive notches)
+    let remaining = Math.trunc(d.acc);
+    if (remaining !== 0) {
+        d.acc -= remaining;
+        while (remaining !== 0) {
+            const n = Math.max(-12, Math.min(12, remaining));
+            remaining -= n;
+            if (remoteClient && typeof remoteClient.sendWheel === 'function') {
+                remoteClient.sendWheel(remoteCursor.u, remoteCursor.v, n);
+            }
+        }
+    }
 }
 function remoteZoomStep(delta) {
     if (typeof JSTRemote === 'undefined') return;
     const b = remoteBounds();
     if (!b.width || !b.height) return;
     const target = Math.round((remoteView.zoom + delta) * 2) / 2;
-    remoteView = JSTRemote.zoomViewAt(remoteView, target, b.width / 2, b.height / 2, b.width, b.height);
+    // Zoom centered on the mouse pointer so the pointer stays in the middle of the view.
+    remoteView = JSTRemote.zoomOnCursor(target, remoteCursor, b.width, b.height);
     applyRemoteView();
 }
 function remoteZoomReset() {
@@ -1356,7 +1433,6 @@ function remoteZoomReset() {
 function setRemoteStatusVisual(state, text) {
     const dot = document.getElementById('remote-dot');
     const label = document.getElementById('remote-status-text');
-    const hint = document.getElementById('remote-hint');
     if (dot) {
         dot.classList.remove('live', 'waiting', 'error');
         if (state === 'live') dot.classList.add('live');
@@ -1364,7 +1440,6 @@ function setRemoteStatusVisual(state, text) {
         else if (state === 'error' || state === 'stale') dot.classList.add('error');
     }
     if (label) label.textContent = text || '';
-    if (hint) hint.textContent = (state === 'live') ? 'تحكم باللمس مفعّل' : 'اسحب للتحكم';
 }
 function showRemoteIdle(text) {
     const vp = remoteViewportEl();
@@ -1381,6 +1456,10 @@ function clearRemoteImageFrame() {
     if (img) { try { img.removeAttribute('src'); } catch (e) { /* ignore */ } }
     remoteCursor = { u: 0.5, v: 0.5 };
     remoteCursorLocalAt = -1e9;
+    remoteScroll = { frac: 0, drag: null, thumbH: remoteScroll.thumbH || 0 };
+    const sb = document.getElementById('remote-scrollbar');
+    if (sb) sb.classList.remove('dragging');
+    updateRemoteClickButtons();
 }
 function setRemoteImageFrame(frame) {
     if (!frame || !frame.jpg) return;
@@ -1502,20 +1581,72 @@ function initRemoteDesktop() {
             remoteView = JSTRemote.clampView(v, b.width, b.height);
             applyRemoteView();
         },
+        getCursor: () => remoteCursor,
         mapPoint: (x, y) => JSTRemote.mapPointToScreen(x, y, remoteBounds(), remoteView),
         onMove: (u, v) => {
             if (!remoteHasFrame() || !remoteClient || !remoteClient.isViewing()) return;
             setRemoteCursor(u, v, true);
             remoteClient.sendMove(u, v);
-        },
-        onClick: (u, v, kind) => {
-            if (!remoteHasFrame() || !remoteClient || !remoteClient.isViewing()) return;
-            setRemoteCursor(u, v, true);
-            remoteClient.sendClick(u, v, kind);
+            // While zoomed, keep the mouse pointer pinned to the centre of the view.
+            if (remoteView.zoom > 1.001) {
+                const b = remoteBounds();
+                if (b.width && b.height) {
+                    remoteView = JSTRemote.zoomOnCursor(remoteView.zoom, { u, v }, b.width, b.height);
+                    applyRemoteView();
+                }
+            }
         }
     });
     const screenImg = document.getElementById('remote-screen-img');
-    if (screenImg) screenImg.addEventListener('load', () => updateRemoteCursorOverlay());
+    if (screenImg) screenImg.addEventListener('load', () => applyRemoteView());
+    // Right-edge scrollbar strip: only touches that start on the strip scroll the PC.
+    const sb = document.getElementById('remote-scrollbar');
+    if (sb) {
+        const sbEnd = (ev) => {
+            if (!remoteScroll.drag || (ev && ev.pointerId !== undefined && ev.pointerId !== remoteScroll.drag.id)) return;
+            const id = remoteScroll.drag.id;
+            remoteScroll.drag = null;
+            sb.classList.remove('dragging');
+            try { if (sb.hasPointerCapture && sb.hasPointerCapture(id)) sb.releasePointerCapture(id); } catch (e) { /* ignore */ }
+        };
+        sb.addEventListener('pointerdown', (ev) => {
+            if (ev.cancelable) ev.preventDefault();
+            ev.stopPropagation();
+            if (!remoteHasFrame() || !remoteClient || !remoteClient.isViewing()) return;
+            try { sb.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+            const r = sb.getBoundingClientRect();
+            const vh = r.height || 0;
+            const thumbH = remoteScroll.thumbH || Math.max(34, vh * 0.28);
+            const maxTop = Math.max(1, vh - thumbH);
+            const yLocal = ev.clientY - r.top;
+            const curTop = remoteScroll.frac * maxTop;
+            let startFrac;
+            if (yLocal >= curTop && yLocal <= curTop + thumbH) {
+                // Grabbed the thumb itself: keep it under the finger, no jump.
+                startFrac = remoteScroll.frac;
+            } else {
+                // Tapped the track: jump the thumb centre to the finger.
+                startFrac = Math.max(0, Math.min(1, (yLocal - thumbH / 2) / maxTop));
+            }
+            remoteScroll.drag = { id: ev.pointerId, startY: ev.clientY, startFrac, acc: 0 };
+            sb.classList.add('dragging');
+            remoteScrollSetFrac(startFrac);
+        }, { passive: false });
+        sb.addEventListener('pointermove', (ev) => {
+            if (ev.cancelable) ev.preventDefault();
+            ev.stopPropagation();
+            const d = remoteScroll.drag;
+            if (!d || ev.pointerId !== d.id) return;
+            const r = sb.getBoundingClientRect();
+            const vh = r.height || 0;
+            const thumbH = remoteScroll.thumbH || Math.max(34, vh * 0.28);
+            const maxTop = Math.max(1, vh - thumbH);
+            remoteScrollSetFrac(d.startFrac + (ev.clientY - d.startY) / maxTop);
+        }, { passive: false });
+        sb.addEventListener('pointerup', (ev) => { if (ev.cancelable) ev.preventDefault(); ev.stopPropagation(); sbEnd(ev); }, { passive: false });
+        sb.addEventListener('pointercancel', sbEnd);
+        sb.addEventListener('lostpointercapture', sbEnd);
+    }
     const down = (ev) => {
         try { vp.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
         remoteGestures.pointerDown(ev.pointerId, ev.clientX, ev.clientY);

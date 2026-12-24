@@ -1,4 +1,4 @@
-# Just Scan v5.2.0 — desktop background agent (Just Scan Control)
+# Just Scan v5.3.0 — desktop background agent (Just Scan Control)
 
 The Windows app is now a **background bridge/agent** modeled on the original *Just Scan Control*: sign in once
 with the mobile-created account, then it runs silently in the notification area (tray, no taskbar entry) and
@@ -8,6 +8,18 @@ types received commands into the active PC application. Clicking the tray icon s
 The barcode scanner web/PWA (`index.html`, `admin.html`) stays in the repository and keeps working as before;
 it is **not shipped inside the desktop installer** anymore.
 
+Mobile web app v5.3.0 updates:
+- **Remote control touchpad UX** (`js/remote.js`, `index.html`, `bridge/remote.js`, `bridge/mouse-helper.ps1`):
+  one-finger drag now moves the PC cursor **relatively** like a laptop touchpad (the cursor moves by the finger
+  delta from where it already is instead of jumping to the touch point), and tap/double-tap/two-finger-tap clicks
+  are removed. Under the screen there are now two buttons — **كليك شمال** (left click) and **كليك يمين** (right
+  click) — that click at the current cursor position. A **scrollbar strip** on the right edge of the screen
+  scrolls the PC with the mouse wheel when dragged (wheel actions are sent as `t:'wheel', d:<notches>` and the
+  mouse helper emits `MOUSEEVENTF_WHEEL`), and touches outside the strip never scroll. Zoom (buttons and pinch)
+  is **centered on the mouse pointer** so the pointer stays in the middle of the view (`zoomOnCursor`), and while
+  zoomed, moving the pointer keeps it pinned to the center; two-finger drag still pans the zoomed view.
+  **Requires the updated desktop agent (v5.3.0)** for wheel scrolling (older agents ignore `wheel` input).
+
 Mobile web app v5.2.0 updates:
 - **Remote control mode** (`js/remote.js`, `bridge/remote.js`): the app stays in its normal layout by default.
   The computer-screen button in the header (beside the **Just Scan** logo) turns remote control mode on/off.
@@ -16,9 +28,9 @@ Mobile web app v5.2.0 updates:
   it off sends `on:false`, stops streaming and restores the normal layout. On the PC, Electron's
   `desktopCapturer` grabs the primary screen as JPEG frames while the phone heartbeats on
   `/desktop/<phone>/remote/request`; frames are published on `/desktop/<phone>/screen.json` and viewed over
-  Firebase SSE (with polling fallback). Touch gestures: drag inside the screen = move the mouse cursor, single
-  tap = left click, double tap = double click, two-finger tap = right click, two-finger drag = pan when zoomed,
-  pinch = zoom. Zoom buttons (+, −, reset) and a zoom badge are in the panel header. The PC drives the mouse
+  Firebase SSE (with polling fallback). Touch gestures (v5.3.0): one-finger drag = touchpad-style relative mouse
+  move, two-finger drag = pan when zoomed, pinch = zoom centered on the mouse pointer, right-edge scrollbar =
+  mouse wheel, on-screen left/right click buttons. Zoom buttons (+, −, reset) and a zoom badge are in the panel header. The PC drives the mouse
   through a hidden PowerShell/Win32 `SendInput` helper (`bridge/mouse-helper.ps1`) — no native modules.
   **Requires the updated desktop agent (v5.2.0)** — older agents (4.3.0 and below) do not watch the remote subtree.
   **Sharp screen + visible cursor + faster mouse (v5.2.0):** default stream is now 1088px wide at 68% JPEG quality
@@ -45,7 +57,7 @@ Mobile web app v5.2.0 updates:
 - Self-refresh guard: if GitHub Pages / the Android WebView serves an older cached copy, the page checks the
   latest `APP_VERSION` / `ADMIN_VERSION` in the background and reloads once from the network.
 - Settings tabs use the custom inline-SVG chevron instead of text arrows, and labels/version numbers render cleanly in RTL.
-- Admin page shows the deployed page version (`5.2.0`) and refreshes stale cached copies the same way.
+- Admin page shows the deployed page version (`5.3.0`) and refreshes stale cached copies the same way.
 - Expired-subscription screen now has a **تسجيل الخروج** button.
 - Camera automatically pauses into a stable idle state after 60s without activity (or when the page is hidden),
   and resumes with the **تشغيل** button without reopening the app.
@@ -144,7 +156,7 @@ Settings → **النقل والاتصال**:
 - CI: `.github/workflows/build-desktop.yml` runs tests and builds the installer; pushing a tag publishes the
   installer + `latest.yml` to GitHub Releases.
 - Release flow: bump `version` in `package.json` (and `package-lock.json`), `APP_VERSION` in `index.html` and
-  `VERSION` in `bridge/server.js`, commit, then `git tag v5.2.0 && git push origin v5.2.0`.
+  `VERSION` in `bridge/server.js`, commit, then `git tag v5.3.0 && git push origin v5.3.0`.
 - Installer is currently unsigned (SmartScreen warning). Add a code-signing certificate (`CSC_LINK` /
   `CSC_KEY_PASSWORD` secrets) for production.
 - `serialport` is an optional dependency; without it Bluetooth COM is reported as unavailable in the popup and

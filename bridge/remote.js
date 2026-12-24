@@ -284,6 +284,14 @@ function encodeMouseAction(kind, u, v) {
     return ['C ' + x + ' ' + y + ' ' + code];
 }
 
+/** Encode a mouse-wheel delta (raw Windows wheel units, 120 = one notch) into a helper line. */
+function encodeWheelAction(delta) {
+    const n = Math.round(Number(delta));
+    if (!Number.isFinite(n) || n === 0) return [];
+    const clamped = Math.max(-2400, Math.min(2400, n));
+    return ['W ' + clamped];
+}
+
 function createMouseSink(options) {
     options = options || {};
     const platform = options.platform || process.platform;
@@ -364,6 +372,7 @@ function createMouseSink(options) {
         return false;
     }
     function sendAction(kind, u, v) { return writeLines(encodeMouseAction(kind, u, v)); }
+    function sendWheelUnits(delta) { return writeLines(encodeWheelAction(delta)); }
     function close() {
         closed = true;
         if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
@@ -377,7 +386,8 @@ function createMouseSink(options) {
         supported: platform === 'win32',
         warmUp, close, isReady() { return ready; }, hasChild() { return !!child; },
         move(u, v) { return sendAction('move', u, v); },
-        click(u, v, kind) { return sendAction(kind || 'left', u, v); }
+        click(u, v, kind) { return sendAction(kind || 'left', u, v); },
+        wheel(delta) { return sendWheelUnits(delta); }
     };
 }
 
@@ -583,9 +593,15 @@ function createRemoteController(options) {
     function handleInput(input) {
         if (!active || !input || typeof input !== 'object') return false;
         const t = String(input.t || '').toLowerCase();
-        if (t !== 'move' && t !== 'left' && t !== 'double' && t !== 'right') return false;
+        if (t !== 'move' && t !== 'left' && t !== 'double' && t !== 'right' && t !== 'wheel') return false;
         const u = clamp01(input.u), v = clamp01(input.v);
         if (u === null || v === null) return false;
+        let wheelUnits = 0;
+        if (t === 'wheel') {
+            const notches = clampNum(input.d, -20, 20, 0);
+            wheelUnits = Math.round(notches * 120);
+            if (!wheelUnits) return false;
+        }
         const sid = String(input.sid == null ? '' : input.sid);
         const seq = Number(input.seq);
         if (!Number.isFinite(seq)) return false;
@@ -596,8 +612,13 @@ function createRemoteController(options) {
         if (!ms) return false;
         try {
             if (t === 'move') { if (typeof ms.move === 'function') ms.move(u, v); }
+            else if (t === 'wheel') {
+                if (typeof ms.wheel === 'function') ms.wheel(wheelUnits);
+                else return false;
+            }
             else if (typeof ms.click === 'function') ms.click(u, v, t);
             lastMouse = { t, u, v, at: now(), sid, seq };
+            if (t === 'wheel') lastMouse.d = wheelUnits;
             return true;
         } catch (e) {
             logger('remote mouse error:', e && e.message);
@@ -650,5 +671,5 @@ module.exports = {
     DEFAULT_WIDTH, DEFAULT_FPS, DEFAULT_QUALITY,
     remoteRootUrl, remoteRequestUrl, remoteInputUrl, screenUrl, remoteStatusUrl,
     writeJson, applyRemoteEvent, createRemoteWatcher,
-    encodeMouseAction, createMouseSink, createRemoteController
+    encodeMouseAction, encodeWheelAction, createMouseSink, createRemoteController
 };

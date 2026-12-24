@@ -62,8 +62,14 @@ test('remote bridge URLs and mouse line protocol', () => {
     assert.deepEqual(remote.encodeMouseAction('right', 0.1, 0.2), ['C 6554 13107 r']);
     assert.deepEqual(remote.encodeMouseAction('unknown', 0.5, 0.5), []);
     assert.deepEqual(remote.encodeMouseAction('left', NaN, 0.5), []);
+    assert.deepEqual(remote.encodeWheelAction(120), ['W 120']);
+    assert.deepEqual(remote.encodeWheelAction(-240), ['W -240']);
+    assert.deepEqual(remote.encodeWheelAction(99999), ['W 2400']);
+    assert.deepEqual(remote.encodeWheelAction(0), []);
+    assert.deepEqual(remote.encodeWheelAction('x'), []);
     const helperSrc = fs.readFileSync(path.join(__dirname, '..', 'bridge', 'mouse-helper.ps1'), 'utf8');
     assert.ok(helperSrc.includes('SendInput') && helperSrc.includes('ABSOLUTE') && helperSrc.includes('READY'));
+    assert.ok(helperSrc.includes('WHEEL') && helperSrc.includes('Wheel(') && helperSrc.includes("$parts[0] -eq 'W'"), 'mouse helper supports wheel scrolling');
 });
 
 test('remote event stream reducer applies root puts and patches', () => {
@@ -106,6 +112,7 @@ test('remote controller streams screen frames on demand and executes mouse actio
         warmUp() { mouse.push('warm'); },
         move(u, v) { mouse.push(['move', u, v]); return true; },
         click(u, v, kind) { mouse.push(['click', kind, u, v]); return true; },
+        wheel(delta) { mouse.push(['wheel', delta]); return true; },
         close() { mouse.push('close'); }
     };
     let captureArgs = null;
@@ -148,7 +155,11 @@ test('remote controller streams screen frames on demand and executes mouse actio
         assert.equal(controller.handleInput({ sid: 'a', seq: 3, t: 'left', u: 0.2, v: 0.3 }), true);
         assert.equal(controller.handleInput({ sid: 'a', seq: 4, t: 'double', u: 0.4, v: 0.5 }), true);
         assert.equal(controller.handleInput({ sid: 'a', seq: 5, t: 'right', u: 0.6, v: 0.7 }), true);
-        assert.equal(controller.handleInput({ sid: 'a', seq: 6, t: 'wheel', u: 0.6, v: 0.7 }), false);
+        assert.equal(controller.handleInput({ sid: 'a', seq: 6, t: 'wheel', u: 0.6, v: 0.7 }), false, 'wheel without a delta is ignored');
+        assert.equal(controller.handleInput({ sid: 'a', seq: 7, t: 'wheel', u: 0.6, v: 0.7, d: 0 }), false);
+        assert.equal(controller.handleInput({ sid: 'a', seq: 8, t: 'wheel', u: 0.6, v: 0.7, d: -0.5 }), true);
+        assert.equal(controller.getState().lastMouse.t, 'wheel');
+        assert.equal(controller.getState().lastMouse.d, -60);
         assert.equal(controller.handleInput({ sid: 'b', seq: 1, t: 'left', u: 0.1, v: 0.2 }), true, 'new session resets sequence');
         assert.deepEqual(mouse.slice(1), [
             ['move', 0.5, 0.5],
@@ -156,6 +167,7 @@ test('remote controller streams screen frames on demand and executes mouse actio
             ['click', 'left', 0.2, 0.3],
             ['click', 'double', 0.4, 0.5],
             ['click', 'right', 0.6, 0.7],
+            ['wheel', -60],
             ['click', 'left', 0.1, 0.2]
         ]);
         const lastMouse = controller.getState().lastMouse;
@@ -396,6 +408,16 @@ test('mobile remote client requests frames, streams SSE frames and sends mouse i
         assert.equal(last.body.v, 0);
         assert.equal(last.body.seq, 6);
 
+        // scrollbar wheel: delta in notches, zero is rejected
+        assert.equal(client.sendWheel(0.5, 0.5, 0), false);
+        assert.equal(client.sendWheel(0.5, 0.5, 2.4), true);
+        await wait(0);
+        const wheelReq = requests.filter(r => r.url.endsWith('/input.json')).pop();
+        assert.equal(wheelReq.body.t, 'wheel');
+        assert.equal(wheelReq.body.d, 2);
+        assert.equal(wheelReq.body.u, 0.5);
+        assert.equal(wheelReq.body.ts, 1000);
+
         // heartbeat keeps the PC streaming while viewing; the fake clock advances so staleness can elapse
         clock += 60;
         const before = requests.filter(r => r.url.endsWith('/request.json') && r.body.on === true).length;
@@ -498,6 +520,51 @@ test('mobile remote input keeps one PATCH in flight, coalesces drag moves and ne
     }
 });
 
+test('mobile remote wheel input queues notches for the scrollbar and merges consecutive wheel updates', async () => {
+    FakeES.instances = [];
+    const requests = [];
+    let release = null;
+    const fetchImpl = (url, init) => {
+        const rec = { url: String(url), method: (init && init.method) || 'GET', body: init && init.body ? JSON.parse(init.body) : undefined };
+        requests.push(rec);
+        if (rec.url.indexOf('/remote/input.json') >= 0) return new Promise((r) => { release = r; });
+        return Promise.resolve({ ok: true, status: 200, json: async () => null });
+    };
+    const client = mobileRemote.createClient({ rootUrl: 'https://fb.test', getPhone: () => '0100', fetchImpl, EventSourceImpl: FakeES, now: () => 3000 });
+    const inputs = () => requests.filter(r => r.url.endsWith('/input.json'));
+    try {
+        assert.equal(client.startViewing(), true);
+        assert.equal(client.sendWheel(0.5, 0.5, 0), false);
+        assert.equal(client.sendWheel(0.5, 0.5, 1), true);
+        assert.equal(inputs().length, 1);
+        assert.equal(inputs()[0].body.t, 'wheel');
+        assert.equal(inputs()[0].body.d, 1);
+        client.sendWheel(0.5, 0.5, 2);
+        client.sendWheel(0.5, 0.5, 3); // merged into one 5-notch wheel update
+        client.sendMove(0.4, 0.4);
+        client.sendWheel(0.4, 0.4, 2); // behind the move: kept separate
+        assert.equal(inputs().length, 1, 'wheel updates wait for the in-flight PATCH');
+        release({ ok: true, status: 200 });
+        await wait(0);
+        assert.equal(inputs().length, 2);
+        assert.equal(inputs()[1].body.t, 'wheel');
+        assert.equal(inputs()[1].body.d, 5);
+        release({ ok: true, status: 200 });
+        await wait(0);
+        assert.equal(inputs().length, 3);
+        assert.equal(inputs()[2].body.t, 'move');
+        release({ ok: true, status: 200 });
+        await wait(0);
+        assert.equal(inputs().length, 4);
+        assert.equal(inputs()[3].body.t, 'wheel');
+        assert.equal(inputs()[3].body.d, 2);
+        assert.deepEqual(inputs().map(r => r.body.seq), [1, 2, 3, 4]);
+    } finally {
+        client.destroy();
+        await wait(10);
+    }
+});
+
 // ---------------- Mobile view math + gestures ----------------
 
 test('remote view math clamps zoom/pan and maps touches to screen coordinates', () => {
@@ -523,116 +590,158 @@ function makeGestureHarness() {
     const clock = makeClock();
     const bounds = { left: 10, top: 20, width: 200, height: 100 };
     const moves = [];
-    const clicks = [];
+    const cursor = { u: 0.5, v: 0.5 };
     let view = { zoom: 1, panX: 0, panY: 0 };
     const g = mobileRemote.createGestureMachine({
         now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer,
         getBounds: () => bounds,
         getView: () => view,
         setView: (v) => { view = mobileRemote.clampView(v, bounds.width, bounds.height); },
+        getCursor: () => ({ u: cursor.u, v: cursor.v }),
         mapPoint: (x, y) => mobileRemote.mapPointToScreen(x, y, bounds, view),
-        onMove: (u, v) => moves.push({ u, v }),
-        onClick: (u, v, kind) => clicks.push({ u, v, kind })
+        onMove: (u, v) => { cursor.u = u; cursor.v = v; moves.push({ u, v }); }
     });
-    return { clock, bounds, moves, clicks, g, getView: () => view, setView: (v) => { view = v; } };
+    return {
+        clock, bounds, moves, cursor, g, getView: () => view,
+        setView: (v) => { view = mobileRemote.clampView(v, bounds.width, bounds.height); }
+    };
 }
 
-test('touch gestures: one-finger tap = left click, double tap = double click, two-finger tap = right click', () => {
-    // Single tap (left click after the double-tap detection window)
-    let h = makeGestureHarness();
+test('touch gestures: tap, double tap and two-finger tap never click or move the cursor', () => {
+    const h = makeGestureHarness();
     h.g.pointerDown(1, 110, 70);
-    assert.deepEqual(h.moves, [{ u: 0.5, v: 0.5 }], 'touching the screen moves the cursor immediately');
+    h.clock.advance(50);
     h.g.pointerUp(1, 110, 70);
-    assert.equal(h.clicks.length, 0, 'left click is deferred until double-tap window passes');
-    h.clock.advance(300);
-    assert.deepEqual(h.clicks, [{ u: 0.5, v: 0.5, kind: 'left' }]);
-    assert.equal(h.moves.length, 1, 'a tap without movement does not spam moves');
-    h.g.destroy();
-
-    // Double tap: second tap starts inside the window, even if it is held for a while
-    h = makeGestureHarness();
-    h.g.pointerDown(1, 60, 45);
-    h.g.pointerUp(1, 60, 45);
-    h.clock.advance(120);
-    h.g.pointerDown(2, 60, 45);
-    h.clock.advance(280);
-    h.g.pointerUp(2, 60, 45);
-    assert.deepEqual(h.clicks, [{ u: 0.25, v: 0.25, kind: 'double' }]);
-    h.clock.advance(500);
-    assert.equal(h.clicks.length, 1, 'no extra single click after a double tap');
-    // A fresh single tap after the double still works.
-    h.g.pointerDown(3, 160, 95);
-    h.g.pointerUp(3, 160, 95);
-    h.clock.advance(300);
-    assert.equal(h.clicks.length, 2);
-    assert.equal(h.clicks[1].kind, 'left');
-    assert.equal(h.clicks[1].u, 0.75);
-    assert.equal(h.clicks[1].v, 0.75);
-    h.g.destroy();
-
-    // Two fingers tapping together => right click at the midpoint
-    h = makeGestureHarness();
-    h.g.pointerDown(1, 60, 50);
-    h.clock.advance(20);
-    h.g.pointerDown(2, 140, 70);
-    h.clock.advance(30);
-    h.g.pointerUp(1, 60, 50);
-    h.clock.advance(30);
-    h.g.pointerUp(2, 140, 70);
-    assert.deepEqual(h.clicks, [{ u: 0.45, v: 0.4, kind: 'right' }]);
-    h.clock.advance(500);
-    assert.equal(h.clicks.length, 1, 'two-finger tap never emits a left click');
-    h.g.destroy();
-
-    // Short two-finger tap with a third finger or slow lift is not a right click
-    h = makeGestureHarness();
-    h.g.pointerDown(1, 60, 50);
-    h.g.pointerDown(2, 140, 70);
     h.clock.advance(600);
-    h.g.pointerUp(1, 60, 50);
-    h.g.pointerUp(2, 140, 70);
-    assert.equal(h.clicks.length, 0);
+    assert.deepEqual(h.moves, [], 'touching without dragging does not jump the cursor to the finger');
+    assert.equal(h.cursor.u, 0.5);
+
+    // Double tap: two quick taps do nothing (clicks come from the on-screen buttons now).
+    h.g.pointerDown(2, 60, 45);
+    h.clock.advance(30);
+    h.g.pointerUp(2, 60, 45);
+    h.clock.advance(100);
+    h.g.pointerDown(3, 60, 45);
+    h.clock.advance(30);
+    h.g.pointerUp(3, 60, 45);
+    h.clock.advance(600);
+    assert.deepEqual(h.moves, []);
+
+    // Two-finger tap: no right click either.
+    h.g.pointerDown(4, 60, 50);
+    h.clock.advance(20);
+    h.g.pointerDown(5, 140, 70);
+    h.clock.advance(30);
+    h.g.pointerUp(4, 60, 50);
+    h.clock.advance(20);
+    h.g.pointerUp(5, 140, 70);
+    h.clock.advance(600);
+    assert.deepEqual(h.moves, []);
+    assert.deepEqual(h.getView(), { zoom: 1, panX: 0, panY: 0 });
+    h.g.destroy();
+
+    // A tiny jitter below the drag threshold is treated as a tap: no cursor movement.
+    const j = makeGestureHarness();
+    j.g.pointerDown(1, 50, 50);
+    j.g.pointerMove(1, 51, 50);
+    j.g.pointerUp(1, 51, 50);
+    assert.deepEqual(j.moves, []);
+    assert.equal(j.cursor.u, 0.5);
+    j.g.destroy();
+});
+
+test('touch gestures: one-finger drag moves the cursor like a touchpad by the finger delta', () => {
+    let h = makeGestureHarness();
+    // Cursor starts at the centre; drag on a 200x100 view: cursor moves by dx/200, dy/100.
+    h.g.pointerDown(1, 30, 30);
+    assert.deepEqual(h.moves, [], 'touching the screen does not jump the cursor to the finger');
+    h.clock.advance(10);
+    h.g.pointerMove(1, 60, 40); // +30px, +10px => +0.15, +0.10
+    assert.equal(h.moves.length, 1);
+    assert.equal(h.moves[0].u, 0.65);
+    assert.equal(h.moves[0].v, 0.6);
+    h.clock.advance(5);
+    h.g.pointerMove(1, 90, 50); // +60px, +20px => +0.30, +0.20 from the starting cursor
+    assert.equal(h.moves.length, 1, 'moves within 20ms are throttled');
+    h.clock.advance(20);
+    assert.equal(h.moves.length, 2);
+    assert.equal(h.cursor.u, 0.8);
+    assert.equal(h.cursor.v, 0.7);
+    h.g.pointerUp(1, 90, 50);
+    h.clock.advance(500);
+    assert.equal(h.moves.length, 2, 'releasing at the already-sent position sends nothing extra');
+    assert.equal(h.cursor.u, 0.8);
+
+    // The cursor stays where it is on the next touch: a new drag moves it relative to there.
+    h.g.pointerDown(2, 150, 80);
+    h.clock.advance(10);
+    h.g.pointerMove(2, 110, 80); // -40px => -0.2 (queued; released before the throttle timer)
+    h.g.pointerUp(2, 110, 80);
+    assert.ok(Math.abs(h.cursor.u - 0.6) < 1e-9, 'cursor=' + h.cursor.u);
+    assert.ok(Math.abs(h.cursor.v - 0.7) < 1e-9);
+    assert.ok(Math.abs(h.moves[h.moves.length - 1].u - 0.6) < 1e-9, 'the final drag position is flushed on release');
+
+    // Drags clamp at the screen edges.
+    h.g.pointerDown(3, 150, 50);
+    h.clock.advance(30);
+    h.g.pointerMove(3, 600, 50);
+    h.g.pointerUp(3, 600, 50);
+    assert.equal(h.cursor.u, 1);
     h.g.destroy();
 });
 
-test('touch gestures: dragging moves the cursor, two-finger drag pans and pinch zooms without clicking', () => {
-    // One-finger drag => cursor moves (throttled), no click
-    let h = makeGestureHarness();
-    h.g.pointerDown(1, 30, 30);
-    h.clock.advance(100);
-    h.g.pointerMove(1, 60, 30);
-    h.clock.advance(20);
-    h.g.pointerMove(1, 90, 30);
-    h.clock.advance(40);
-    h.g.pointerMove(1, 120, 30);
-    h.g.pointerUp(1, 120, 30);
-    h.clock.advance(500);
-    assert.equal(h.clicks.length, 0, 'dragging must not click');
-    assert.ok(h.moves.length >= 3, 'drag sends multiple cursor moves');
-    assert.equal(h.moves[0].u, 0.1);
-    assert.equal(h.moves[h.moves.length - 1].u, 0.55, 'the latest drag position is sent');
+test('touch gestures: dragging while zoomed moves the cursor proportionally to the zoomed view', () => {
+    const h = makeGestureHarness();
+    h.setView({ zoom: 2, panX: -150, panY: -50 });
+    h.g.pointerDown(1, 100, 60);
+    h.clock.advance(10);
+    h.g.pointerMove(1, 140, 60); // +40px at zoom 2 on width 200 => +0.1 of the screen
+    h.g.pointerUp(1, 140, 60);
+    assert.ok(Math.abs(h.cursor.u - 0.6) < 1e-9, 'cursor=' + h.cursor.u);
+    assert.ok(Math.abs(h.cursor.v - 0.5) < 1e-9);
     h.g.destroy();
+});
 
-    // Two-finger pinch out around the midpoint zooms in, keeping that point fixed
-    h = makeGestureHarness();
-    h.setView({ zoom: 2, panX: -50, panY: -20 });
+test('touch gestures: pinch zooms on the mouse pointer so it stays in the middle; two-finger drag pans', () => {
+    // Pinch out with the cursor at (0.7, 0.3): zoom triples and the cursor lands in the view centre.
+    let h = makeGestureHarness();
+    h.cursor.u = 0.7; h.cursor.v = 0.3;
     h.g.pointerDown(1, 110, 70);
     h.g.pointerDown(2, 160, 70);
     h.clock.advance(20);
-    h.g.pointerMove(1, 85, 70);
-    h.g.pointerMove(2, 185, 70);
+    h.g.pointerMove(1, 60, 70);   // dist 50 -> 150
+    h.g.pointerMove(2, 210, 70);
     const zoomed = h.getView();
-    assert.equal(zoomed.zoom, 4);
-    assert.ok(Math.abs(zoomed.panX - (-225)) < 0.01, 'panX=' + zoomed.panX);
-    assert.ok(Math.abs(zoomed.panY - (-90)) < 0.01, 'panY=' + zoomed.panY);
-    h.g.pointerUp(1, 85, 70);
+    assert.equal(zoomed.zoom, 3);
+    assert.ok(Math.abs(zoomed.panX - 200 * (0.5 - 0.7 * 3)) < 0.01, 'panX=' + zoomed.panX);
+    assert.ok(Math.abs(zoomed.panY - 100 * (0.5 - 0.3 * 3)) < 0.01, 'panY=' + zoomed.panY);
+    const cx = zoomed.panX + h.cursor.u * h.bounds.width * zoomed.zoom;
+    const cy = zoomed.panY + h.cursor.v * h.bounds.height * zoomed.zoom;
+    assert.ok(Math.abs(cx - h.bounds.width / 2) < 0.01 && Math.abs(cy - h.bounds.height / 2) < 0.01, 'cursor is centred after zoom');
+    h.g.pointerUp(1, 60, 70);
     h.clock.advance(20);
-    h.g.pointerUp(2, 185, 70);
+    h.g.pointerUp(2, 210, 70);
     h.clock.advance(500);
-    assert.equal(h.clicks.length, 0, 'pinch must not trigger right click');
+    assert.deepEqual(h.moves, [], 'pinch never moves the mouse');
+
+    // Pinch in below 1x clamps to the unzoomed view.
+    h.g.pointerDown(3, 40, 50);
+    h.g.pointerDown(4, 160, 50);
+    h.clock.advance(20);
+    h.g.pointerMove(3, 90, 50);
+    h.g.pointerMove(4, 110, 50); // dist 120 -> 20
+    assert.deepEqual(h.getView(), { zoom: 1, panX: 0, panY: 0 });
+    h.g.pointerUp(3, 90, 50);
+    h.g.pointerUp(4, 110, 50);
     h.g.destroy();
 
-    // When zoomed, two fingers moving together pan the zoomed view
+    // zoomOnCursor math clamps at the screen edges and at MAX_ZOOM.
+    assert.deepEqual(mobileRemote.zoomOnCursor(2, { u: 1, v: 0 }, 200, 100), { zoom: 2, panX: -200, panY: 0 });
+    assert.deepEqual(mobileRemote.zoomOnCursor(0.5, { u: 0.5, v: 0.5 }, 200, 100), { zoom: 1, panX: 0, panY: 0 });
+    assert.deepEqual(mobileRemote.zoomOnCursor(2, { u: 0.5, v: 0.5 }, 200, 100), { zoom: 2, panX: -100, panY: -50 });
+    assert.deepEqual(mobileRemote.zoomOnCursor(99, { u: 0.5, v: 0.5 }, 200, 100), { zoom: 4, panX: -300, panY: -150 });
+
+    // When zoomed, two fingers moving together (fixed distance) pan the zoomed view.
     h = makeGestureHarness();
     h.setView({ zoom: 3, panX: -100, panY: -50 });
     h.g.pointerDown(1, 80, 60);
@@ -647,21 +756,7 @@ test('touch gestures: dragging moves the cursor, two-finger drag pans and pinch 
     h.g.pointerUp(1, 60, 40);
     h.g.pointerUp(2, 120, 40);
     h.clock.advance(500);
-    assert.equal(h.clicks.length, 0);
-    h.g.destroy();
-
-    // Tap then immediate drag: the pending single click is flushed, no lost input
-    h = makeGestureHarness();
-    h.g.pointerDown(1, 60, 40);
-    h.g.pointerUp(1, 60, 40);
-    h.clock.advance(100);
-    h.g.pointerDown(2, 60, 40);
-    h.clock.advance(30);
-    h.g.pointerMove(2, 90, 40);
-    h.g.pointerUp(2, 90, 40);
-    h.clock.advance(500);
-    assert.deepEqual(h.clicks.map(c => c.kind), ['left']);
-    assert.equal(h.clicks[0].u, 0.25);
+    assert.deepEqual(h.moves, [], 'two-finger pan never moves the mouse');
     h.g.destroy();
 });
 

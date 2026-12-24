@@ -21,6 +21,7 @@ public static class JsMouse {
     const uint LEFTUP = 0x0004;
     const uint RIGHTDOWN = 0x0008;
     const uint RIGHTUP = 0x0010;
+    const uint WHEEL = 0x0800;
     const uint ABSOLUTE = 0x8000;
 
     static INPUT Mouse(int dx, int dy, uint flags) {
@@ -36,6 +37,14 @@ public static class JsMouse {
 
     public static void Move(int x, int y) {
         SendMove(x, y);
+    }
+
+    public static void Wheel(int delta) {
+        if (delta == 0) return;
+        INPUT i = new INPUT();
+        i.type = INPUT_MOUSE;
+        i.mi = new MOUSEINPUT { dx = 0, dy = 0, mouseData = unchecked((uint)delta), dwFlags = WHEEL, time = 0, dwExtraInfo = IntPtr.Zero };
+        SendInput(1, new INPUT[] { i }, Marshal.SizeOf(typeof(INPUT)));
     }
 
     public static void Click(int x, int y, int right, int clicks) {
@@ -69,6 +78,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             if ($kind -eq 'r') { [JsMouse]::Click($x, $y, 1, 1) }
             elseif ($kind -eq 'd') { [JsMouse]::Click($x, $y, 0, 2) }
             else { [JsMouse]::Click($x, $y, 0, 1) }
+        } elseif ($parts.Length -eq 2 -and $parts[0] -eq 'W') {
+            [JsMouse]::Wheel([int]$parts[1])
         }
     } catch {
         [Console]::Error.WriteLine('ERR ' + $_.Exception.Message)
